@@ -14,4 +14,11 @@
 .cover .primary { background:var(--gold) }
 .arena .footer { bottom:0; width:100%; height:4.1cqw; padding:0 1cqw; background:#140d17dd }
 .footer .muted { display:none }
+.footer .supplies { gap:.55cqw; flex-wrap:nowrap }
+.supplies button {
+  display:flex; align-items:center; gap:.42cqw; padding:.2cqw .6cqw;
+  border-radius:0; border-color:#9f6940; line-height:1; white-space:nowrap;
+}
+.supplies svg { width:2.65cqw; height:2.65cqw; image-rendering:pixelated }
+.supplies kbd { font:1.12cqw var(--pixel); color:#ffda79 }
 .hint { bottom:1.15cqw; right:1.5cqw; font-weight:600; font-size:1.22cqw; z-index:2; max-width:72% }

@@ -4,6 +4,7 @@ import { createBattle, stepBattle } from './index.js'
 import { drawBath } from '../art/bath.js'
 import { drawBather } from '../art/bather.js'
 import { drawWater } from '../profile/water.js'
+import { icon } from '../art/icons.js'
 
 const bars = ['player', 'boss']
 const keys = ['KeyQ', 'KeyE']
@@ -36,7 +37,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       <p class="hint"></p>
       <div class="row spread footer">
         <div class="row supplies">
-          ${gear.items.map((item,i) => `<button data-item="${i}">${keys[i].slice(-1)} · ${item.name} × <span></span></button>`).join('')}
+          ${gear.items.map((item,i) => `<button data-item="${i}"><kbd>${keys[i].slice(-1)}</kbd>${icon(item.id)}${item.name} × <span></span></button>`).join('')}
         </div>
         <span class="muted">${practice ? 'Тренировка · без сохранения' : level.title}</span>
       </div>
@@ -44,7 +45,9 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   const find = selector => root.querySelector(selector)
   const ctx = find('canvas').getContext('2d')
   const cover = find('.cover')
-  const supplies = [...root.querySelectorAll('[data-item]')]
+  const supplies = [...root.querySelectorAll('[data-item]')].map(button => ({
+    button, count: button.querySelector('span'),
+  }))
   const meters = bars.map(id => ({ id, label: find('.'+id+' output'), fill: find('.'+id+' .heat div') }))
 
   function hud() {
@@ -52,9 +55,9 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       label.value = Math.floor(state[id]) + '%'
       fill.style.width = state[id] + '%'
     }
-    supplies.forEach((button, i) => {
+    supplies.forEach(({ button, count: label }, i) => {
       const count = gear.items[i].count()
-      button.firstElementChild.textContent = count
+      label.textContent = count
       button.disabled = !count || !game || paused || transition > 0 || !!state.result
     })
     find('#pause').disabled = !game || !!state.result
@@ -185,7 +188,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   window.addEventListener('keyup', e => held.delete(e.code), options)
   window.addEventListener('blur', () => pause(true), options)
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true) }, options)
-  supplies.forEach((button, i) => { button.onclick = () => tapped.add(keys[i]) })
+  supplies.forEach(({ button }, i) => { button.onclick = () => tapped.add(keys[i]) })
   find('#leave').onclick = () => { stop(); leave() }
   find('#pause').onclick = () => pause(!paused)
   loadPhase(practice)

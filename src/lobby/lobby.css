@@ -18,7 +18,7 @@
 .lobby button:hover:enabled { background-color:transparent }
 .lobby button:focus-visible { outline:.2cqw solid #ffce6b; outline-offset:.35cqw }
 .lobby .item-art { display:inline-block; width:3.5cqw; height:3.5cqw }
-.item-art svg { display:block }
+.item-art svg { display:block; image-rendering:pixelated }
 .satchel {
   position:absolute; top:1.65cqw; right:2.55cqw; height:4.4cqw; z-index:1;
   display:flex; align-items:center; gap:1.25cqw; padding:0 1cqw;
@@ -114,7 +114,7 @@
   filter:drop-shadow(0 .45cqw #190e2091);
 }
 .ware[data-buy=bundle] .item-art { width:6.86cqw; right:2.65cqw }
-.ware[data-buy=bundle] .item-art + .item-art { width:5.47cqw; left:2.3cqw; top:1.18cqw; transform:rotate(-17deg) }
+.ware[data-buy=bundle] .item-art + .item-art { width:5.47cqw; height:5.47cqw; left:2.3cqw; top:1.88cqw }
 .wares .label { font-size:1.22cqw; margin-top:.22cqw; line-height:1.5cqw; color:#ffefd4 }
 .wares .price {
   position:absolute; top:12.2cqw; height:3.45cqw; min-width:8.1cqw;

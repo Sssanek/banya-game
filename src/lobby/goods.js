@@ -1,6 +1,6 @@
 import { hats, items, bundle, buy } from '../profile/index.js'
 import { sfx } from '../sound.js'
-import { icon } from './icons.js'
+import { icon } from '../art/icons.js'
 
 const image = id => `<span class="item-art">${icon(id)}</span>`
 const tools = { water: 'Q', steam: 'E' }
