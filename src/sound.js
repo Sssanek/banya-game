@@ -26,15 +26,15 @@ export function sfx(name, variant = 0) {
   } catch { return }
 
   const now = context.currentTime
-  function play(source, output, duration, peak, attack = 0.002, hold = 0) {
+  function play(source, output, duration, peak, attack = 0.002, hold = 0, start = now) {
     const envelope = context.createGain()
-    envelope.gain.setValueAtTime(0, now)
-    envelope.gain.linearRampToValueAtTime(peak, now + attack)
-    if (hold) envelope.gain.linearRampToValueAtTime(peak * .8, now + attack + hold)
-    envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+    envelope.gain.setValueAtTime(0, start)
+    envelope.gain.linearRampToValueAtTime(peak, start + attack)
+    if (hold) envelope.gain.linearRampToValueAtTime(peak * .8, start + attack + hold)
+    envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration)
     output.connect(envelope).connect(master)
-    source.start(now)
-    source.stop(now + duration)
+    source.start(start)
+    source.stop(start + duration)
   }
 
   function pop(from, to, duration, peak) {
@@ -76,7 +76,21 @@ export function sfx(name, variant = 0) {
     play(source, throat, duration, boss ? .26 : .13, .009, boss ? .064 : .038)
   }
 
+  function gulp() {
+    rustle(960, .34, .18, .025)
+    // Низкий глоток и два воздушных пузырька в горлышке.
+    for (const [delay, hz, length, gain] of [[0, 248, .21, .23], [.106, 361, .14, .14], [.22, 520, .1, .09]]) {
+      const start = now + delay
+      const drop = context.createOscillator()
+      drop.frequency.setValueAtTime(hz, start)
+      drop.frequency.exponentialRampToValueAtTime(hz * .52, start + length * .23)
+      drop.frequency.exponentialRampToValueAtTime(hz * 1.65, start + length * .68)
+      play(drop, drop, length, gain, .012, length * .29, start)
+    }
+  }
+
   switch (name) {
+    case 'gulp': gulp(); break
     case 'boss': syllable(true); break
     case 'hero': syllable(false); break
     case 'smash': rustle(1300, .24, .36, .005); pop(144, 42, .21, .27); break

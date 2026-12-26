@@ -3,6 +3,7 @@ import { sfx } from '../sound.js'
 import { createBattle, stepBattle } from './index.js'
 import { drawBath } from '../art/bath.js'
 import { drawBather } from '../art/bather.js'
+import { drawWater } from '../profile/water.js'
 
 const bars = ['player', 'boss']
 const keys = ['KeyQ', 'KeyE']
@@ -14,6 +15,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   const input = { down: key => held.has(key), pressed: key => tapped.has(key) }
   const buttonKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight', ...keys]
   let game, lastTime, animation, paused = false, transition = 0
+  let waterAge = Infinity
 
   root.innerHTML = `
     <section class="arena">
@@ -141,8 +143,12 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
         const events = []
         keys.forEach((key, i) => {
           if (input.pressed(key)) {
-            const event = gear.use(gear.items[i].id)
-            if (event) { sfx('item'); events.push(event) }
+            const id = gear.items[i].id
+            const event = gear.use(id)
+            if (!event) return
+            if (id === 'water') waterAge = 0
+            sfx(id === 'water' ? 'gulp' : 'item')
+            events.push(event)
           }
         })
         game.update(dt, input, (target, amount) => {
@@ -159,6 +165,8 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       if (transition) interlude(ctx, state.phase, gear.hat, transition, now / 1000)
       else game.draw(ctx)
       ctx.restore()
+      waterAge += dt
+      drawWater(ctx, waterAge)
       hud()
       if (state.result) return end()
     }

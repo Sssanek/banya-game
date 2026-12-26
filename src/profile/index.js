@@ -9,6 +9,10 @@ export const items = [
   { id: 'steam', name: 'Пар', price: 3, target: 'boss', amount: 8 },
 ]
 
+export const bundle = {
+  id: 'bundle', name: 'Банный набор', price: 9, contents: { water: 2, steam: 2 },
+}
+
 export function createProfile() {
   return { coins: 10, owned: [], hat: null, stock: { water: 1, steam: 1 } }
 }
@@ -25,11 +29,16 @@ export function buy(profile, id) {
     return true
   }
 
-  const item = items.find(item => item.id === id)
+  const item = id === bundle.id ? bundle : items.find(item => item.id === id)
   if (!item || profile.coins < item.price) return false
 
   profile.coins -= item.price
-  profile.stock[id]++
+  if (item === bundle) {
+    profile.stock.water += bundle.contents.water
+    profile.stock.steam += bundle.contents.steam
+  } else {
+    profile.stock[id]++
+  }
   return true
 }
 
@@ -42,7 +51,7 @@ export function useItem(profile, id) {
 }
 
 export function reward(profile, result) {
-  const coins = result === 'victory' ? 10 : result === 'defeat' ? 3 : 0
+  const coins = result === 'victory' ? 24 : result === 'defeat' ? 9 : 0
   profile.coins += coins
   return coins
 }

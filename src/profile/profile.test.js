@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buy, createProfile, hats, items, reward, useItem } from './index.js'
+import { bundle, buy, createProfile, hats, items, reward, useItem } from './index.js'
 
 test('Новая шапка надевается сразу, свою можно надеть снова без денег', () => {
   const profile = createProfile()
@@ -48,12 +48,29 @@ test('Каждая покупка добавляет одну штуку и сп
   assert.equal(profile.coins, start - 2 * water.price)
 })
 
-test('За поражение дают меньше веничков, за незавершённый бой ничего', () => {
+test('Старт даёт 10 веничков, победа 24, поражение 9, выход ничего', () => {
   const profile = createProfile()
-  const start = profile.coins
-  const victory = reward(profile, 'victory')
-  const defeat = reward(profile, 'defeat')
-  assert.ok(victory > defeat && defeat > 0)
+  assert.equal(profile.coins, 10)
+  assert.equal(reward(profile, 'victory'), 24)
+  assert.equal(profile.coins, 34)
+  assert.equal(reward(profile, 'defeat'), 9)
+  assert.equal(profile.coins, 43)
   assert.equal(reward(profile, 'quit'), 0)
-  assert.equal(profile.coins, start + victory + defeat)
+  assert.deepEqual(profile, { ...createProfile(), coins: 43 })
+})
+
+test('Набор за 9 добавляет по две порции в старое сохранение без нового предмета в бою', () => {
+  const profile = { coins: 9, owned: ['linen'], hat: 'linen', stock: { water: 0, steam: 3 } }
+  assert.equal(bundle.price, 9)
+  assert.equal(items.reduce((sum, item) => sum + item.price * bundle.contents[item.id], 0), 12)
+  assert.equal(buy(profile, 'bundle'), true)
+  assert.deepEqual(items.map(item => item.id), ['water', 'steam'])
+  assert.equal(useItem(profile, 'bundle'), null)
+  assert.deepEqual(profile, { coins: 0, owned: ['linen'], hat: 'linen', stock: { water: 2, steam: 5 } })
+})
+
+test('Если на набор не хватает одного веничка, деньги и оба запаса остаются на месте', () => {
+  const profile = { ...createProfile(), coins: 8 }
+  assert.equal(buy(profile, bundle.id), false)
+  assert.deepEqual(profile, { ...createProfile(), coins: 8 })
 })
