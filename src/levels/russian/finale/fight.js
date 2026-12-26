@@ -11,6 +11,9 @@ const moves = {
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 export const sweepX = a => 480 + a.dir * 1160 * ((a.age - a.windup) / a.active - .5)
 export const inZone = (a, x) => Math.abs(a.x - x) <= a.radius
+// Ширина головы около 260. Бьём по корпусу с запасом до внутреннего края плеч.
+export const reach = 200
+export const inReach = x => Math.abs(x - 480) <= reach
 
 function plan(kind, x, rage, random) {
   const side = x < 480 ? 1 : -1
@@ -109,14 +112,22 @@ export function createFinale(random = Math.random) {
     // Новое нажатие в окне ответа перебивает откат обычного взмаха.
     if (cooldown && !(counter && manual)) return
     if (manual && !a.hit && a.age < a.open && a.open - a.age <= .1) return
+    const dir = hero.x < 480 ? 1 : -1
+    const swing = { x: hero.x + dir * 36, y: 356 - hero.h, age: 0 }
+    if (!inReach(hero.x)) {
+      state.strike = { ...swing, miss: true }
+      cooldown = .24
+      pressTime = 0
+      sfx('move')
+      return
+    }
     const crit = !!counter && manual && a.age - a.open <= .24
     const kind = counter ? 'parry' : 'light'
     const amount = !counter ? .18 : crit ? 1.95 : manual ? 1.46 : 1.05
     if (counter) a.answered = true
     cooldown = .56
     pressTime = 0
-    const dir = hero.x < 480 ? 1 : -1
-    state.strike = { x: hero.x + dir * 36, y: 356 - hero.h, age: 0, crit, kind }
+    state.strike = { ...swing, crit, kind }
     state.impacts.push({ x: 480, y: 194, age: 0, dir, kind, crit, amount })
     hit('boss', amount, { kind, crit })
   }
@@ -136,7 +147,7 @@ export function createFinale(random = Math.random) {
     if (a.age < a.windup) return
     if (!a.released) {
       a.released = true
-      sfx({ slam: 'smash', wave: 'smash', sweep: 'dash', furnace: 'steam' }[a.kind])
+      sfx({ slam: 'smash', wave: 'smash', sweep: 'smash', furnace: 'steam' }[a.kind])
     }
     if (a.age < a.open) {
       if (!a.hit && dangerous(a)) {

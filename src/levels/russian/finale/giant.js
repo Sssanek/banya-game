@@ -1,4 +1,4 @@
-import { clamp, sweepX } from './fight.js'
+import { clamp } from './fight.js'
 
 const ink = '#210f23', deep = '#54172c', red = '#ad2332', scarlet = '#eb4331'
 const skin = '#ff9560', hot = '#f35832', shade = '#ac3233', gold = '#ffbd41'
@@ -139,25 +139,68 @@ function fist(c, lit) {
   }
 }
 
+function ease(value) {
+  const t = clamp(value, 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+// Плечо разворачивается за кулаком, локоть остаётся снаружи силуэта.
+// Из глубины кадра рука идёт по дуге и на замахе оставляет лицо открытым.
 function handPose(side, a, time) {
+  const hit = a.kind === 'wave' || (a.kind === 'slam' && side === a.dir)
+    || (a.kind === 'sweep' && side === -a.dir)
+  const restX = 480 + side * 238
+  const restY = 254 + Math.sin(time * 4 + side) * 8
   const t = a.age - a.windup
-  const wind = clamp(a.age / (a.windup - .18), 0, 1)
-  const drop = clamp(1 + t / .18, 0, 1) ** 2
-  const hold = 1 - clamp((t - a.active) / .3, 0, 1)
-  const x = 480 + side * 263, y = 258 + Math.sin(time * 5 + side) * 10
-  const lit = (a.kind === 'wave' || side === a.dir) && hold > .3
-  if (a.kind === 'wave' || (a.kind === 'slam' && side === a.dir)) {
-    const target = a.kind === 'wave' ? 480 + side * 355 : a.x
-    return { x: x + (target - x) * wind * hold, y: y + ((139 - y) * wind + 188 * drop) * hold,
-      size: 1.2 + .51 * wind * hold, lit }
+  const lift = hit ? ease(a.age / (a.windup - .21)) : 0
+  const release = ease((t - .13) / .46)
+  const down = clamp(1 + t / .21, 0, 1) ** 2
+  const reach = lift * (1 - release)
+  const up = reach * (1 - down)
+  const blow = reach * down
+  const target = a.kind === 'slam' ? a.x : 480 + side * (a.kind === 'sweep' ? 386 : 337)
+  const windX = clamp(target, side < 0 ? 140 : 672, side < 0 ? 288 : 820)
+  const x = restX + up * (windX - restX) + blow * (target - restX)
+  const y = restY + up * (148 - restY) + blow * (326 - restY)
+  return {
+    x: x / 3, y: y / 3, up, blow, size: 1.16 + .16 * up + .34 * blow,
+    rotation: -.19 + .48 * up - .09 * blow + Math.sin(time * 3) * .04,
   }
-  if (a.kind === 'sweep' && side === -a.dir) {
-    const travel = Math.max(-100, Math.min(1060, sweepX(a)))
-    const move = Math.min(1, a.age / .47) * hold
-    // На обратном пути рука поднимается, чтобы не казаться вторым ударом.
-    return { x: x + (travel - x) * move, y: y + (344 - y) * move - 140 * Math.sin(hold * Math.PI), size: 1.42, lit: true }
+}
+
+// Два коротких рукава сходятся на сгибе. Манжета следует за предплечьем.
+function sleeve(c, ax, ay, bx, by, cuff) {
+  const d = Math.hypot(bx - ax, by - ay)
+  c.save()
+  c.translate(ax, ay)
+  c.rotate(Math.atan2(by - ay, bx - ax))
+  shape(c, deep, [-10,-12,-3,-18,d-4,-17,d+8,-10,d+9,8,d,17,0,18,-11,10], ink, 4)
+  shape(c, red, [-9,-10,1,-17,d-3,-15,d+5,-7,d,7,4,4,-7,6])
+  shape(c, scarlet, [-7,-10,0,-16,d-3,-14,d-8,-9,7,-10])
+  shape(c, '#822036', [0,5,12,-2,7,6,d,2,d,10,2,10])
+  if (cuff) {
+    box(c, ink, d-29,-19,15,38)
+    box(c, gold, d-27,-17,10,34)
+    box(c, hot, d-24,-17,5,34)
+    box(c, amber, d-27,-13,3,8)
   }
-  return { x, y, size: 1.22, lit: false }
+  c.restore()
+}
+
+function arm(c, side, hand, x, y) {
+  const { up, blow } = hand
+  const shoulderX = x + side * (62 - 5 * blow)
+  const shoulderY = y + 34 - 6 * up + 6 * blow
+  const elbowX = shoulderX + side * 39 + (hand.x - shoulderX) * (.23 + .37 * blow)
+  const elbowY = shoulderY + 22 - up * 24 + blow * 2
+  sleeve(c, shoulderX, shoulderY, elbowX, elbowY, false)
+  sleeve(c, elbowX, elbowY, hand.x, hand.y, true)
+  c.save()
+  c.translate(Math.round(hand.x), Math.round(hand.y))
+  c.scale(-side * hand.size, hand.size)
+  c.rotate(hand.rotation)
+  fist(c, up + blow > .3)
+  c.restore()
 }
 
 let sprite
@@ -172,43 +215,27 @@ export function drawGiant(ctx, state, heat, fall = 0) {
   c.clearRect(0,0,320,160)
   c.lineJoin = 'bevel'
   const { time, rage, hero, attack: a, strike } = state
-  const recoil = strike ? Math.max(0, 1 - strike.age / .4) ** 2 * (strike.kind === 'light' ? .24 : 1) : 0
+  const recoil = strike && !strike.miss ? Math.max(0, 1 - strike.age / .4) ** 2 * (strike.kind === 'light' ? .24 : 1) : 0
   const idle = Math.sin(time * 3.6)
   const focus = Math.round((hero.x - 480) / 30)
-  const x = 160 + Math.round(focus * .46 + Math.sin(time * 1.8) * 3)
+  const left = handPose(-1, a, time), right = handPose(1, a, time)
+  const twist = right.up - left.up + (right.blow - left.blow) * .6
+  const x = 160 + Math.round(focus * .46 + Math.sin(time * 1.8) * 3 + twist * 9)
   const y = 59 + Math.round(2 * idle - 6 * recoil + 28 * (1 - Math.min(1, time * 2.7)) ** 2)
   c.save()
   c.translate(0, Math.floor(111 * fall ** 2))
   c.save()
   c.translate(x, y)
+  c.rotate(twist * .072)
   robe(c, rage)
   c.restore()
   c.save()
   c.translate(x + Math.round(focus * .5), y)
-  c.rotate(.032 * idle + .17 * recoil * Math.sign(480 - hero.x) + fall * .42)
+  c.rotate(-twist * .063 + .032 * idle + .17 * recoil * Math.sign(480 - hero.x) + fall * .42)
   face(c, state, recoil, fall > 0, heat)
   c.restore()
-  for (const side of [-1,1]) {
-    const hand = handPose(side, a, time)
-    const px = hand.x / 3, py = hand.y / 3
-    const ax = x + side * 68, ay = y + 39
-    c.save()
-    c.translate(ax, ay)
-    c.rotate(Math.atan2(py - ay, px - ax))
-    const length = Math.hypot(px - ax, py - ay)
-    for (const [color,w] of [[ink,21],[deep,18],[red,12]]) box(c,color,-4,-w,length + 4,w * 2)
-    box(c,scarlet,0,-14,length,5)
-    box(c,ink,length - 25,-20,14,40)
-    box(c,gold,length - 23,-18,9,36)
-    box(c,hot,length - 20,-18,4,36)
-    c.restore()
-    c.save()
-    c.translate(Math.round(px),Math.round(py))
-    c.scale(-side * hand.size,hand.size)
-    c.rotate(.09 * Math.sin(time * 4) - .15)
-    fist(c, hand.lit)
-    c.restore()
-  }
+  arm(c, -1, left, x, y)
+  arm(c, 1, right, x, y)
   c.restore()
   ctx.drawImage(c.canvas,0,0,960,480)
 }

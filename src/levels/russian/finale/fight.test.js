@@ -8,9 +8,12 @@ function fight(fps = 60) {
   return function turn({ dodge = true, reaction = .32 } = {}) {
     const a = state.attack
     const hits = []
+    let previous
     const frame = key => {
       const down = code => key === code
-      update(1 / fps, { down, pressed: down }, (target, amount, info) => hits.push({ target, amount, ...info }))
+      update(1 / fps, { down, pressed: code => down(code) && code !== previous },
+        (target, amount, info) => hits.push({ target, amount, ...info }))
+      previous = key
     }
     function wait(until) {
       for (let i = 0; state.attack === a && a.age < until; i++) {
@@ -29,6 +32,12 @@ function fight(fps = 60) {
         frame('ShiftLeft')
       }
     }
+    wait(a.open)
+    // Просвет или рывок может увести за плечо. После удара возвращаемся в радиус веника.
+    while (state.hero.x < 280 || state.hero.x > 680) {
+      assert.equal(state.attack, a)
+      frame(state.hero.x < 280 ? 'KeyD' : 'KeyA')
+    }
     wait(a.open + reaction)
     frame('Space')
     frame()
@@ -37,6 +46,39 @@ function fight(fps = 60) {
     return { a, hits }
   }
 }
+
+test('На краях арены веник не достаёт деда. В пределах плеч удар проходит сразу', () => {
+  for (const x of [52, 279, 280, 320, 480, 680, 681, 908]) {
+    const { state, update } = createFinale()
+    state.hero.x = x
+    const space = key => key === 'Space'
+    const hits = []
+    update(1/60, { down: space, pressed: space }, target => hits.push(target))
+    const near = x >= 280 && x <= 680
+    assert.deepEqual(hits, near ? ['boss'] : [], 'позиция ' + x)
+    assert.equal(!!state.strike.miss, !near)
+    assert.equal(state.impacts.length, Number(near))
+  }
+})
+
+test('Промах издали не тратит контрудар. Можно вернуться к деду и ответить', () => {
+  const { state, update } = createFinale()
+  const hits = []
+  let previous
+  const frame = key => {
+    const down = code => code === key
+    update(1/60, { down, pressed: code => down(code) && code !== previous },
+      (target, amount, details) => hits.push([target, details.kind]))
+    previous = key
+  }
+  for (let i = 0; i < 94; i++) frame(i < 36 ? 'KeyA' : null)
+  frame('Space')
+  assert.equal(state.strike.miss, true)
+  assert.ok(!state.attack.answered)
+  for (let i = 0; i < 37; i++) frame('KeyD')
+  frame('Space')
+  assert.deepEqual(hits, [['boss', 'parry']])
+})
 
 test('После пропущенного удара игрок получает жар один раз и может бить обычным ударом', () => {
   const turn = fight()

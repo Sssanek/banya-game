@@ -2,7 +2,7 @@ import { createFinale } from './fight.js'
 import { drawFinale } from './render.js'
 
 export const title = 'Последний пар'
-export const hint = 'A/D бег · W прыжок · Shift рывок · Держи пробел для атак · Нажми в ответ для крита'
+export const hint = 'A/D бег · W прыжок · Shift рывок · Подойди к деду и держи пробел · В ответ — крит'
 export const pixelSize = 1
 
 export function createPhase({ hat, random } = {}) {

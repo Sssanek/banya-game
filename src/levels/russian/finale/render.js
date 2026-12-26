@@ -2,7 +2,7 @@ import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from '../duel/impact.js'
 import { drawInferno, drawDeck, drawEmbers } from './inferno.js'
 import { drawGiant } from './giant.js'
-import { clamp, inZone, sweepX } from './fight.js'
+import { clamp, inZone, inReach, reach, sweepX } from './fight.js'
 
 const floor = 413, mint = '#6fffe1', ink = '#1b1023', gold = '#ffcd52', cream = '#fff6c9'
 const snap = x => Math.round(x / 3) * 3
@@ -57,6 +57,31 @@ function fire(c, x, w, height, time) {
   }
 }
 
+// Вал идёт по доскам от точки удара. Его передняя кромка совпадает с коллизией.
+function fireRoll(c, a, time) {
+  const pulse = Math.floor(time * 24)
+  c.save()
+  c.translate(snap(sweepX(a)),floor)
+  c.scale(a.dir,1)
+  for (let k = 0; k < 4; k++) {
+    const color = ['#64132b','#ff3923','#ff9d18','#fff58b'][k]
+    for (let i = -108; i <= 84; i += 6) {
+      const arc = 1 - ((i-18)/76) ** 2
+      const lick = Math.sin(i*.15 - pulse) * .1
+      const rise = arc > 0 ? Math.sqrt(arc) : 0
+      const h = snap((rise * 84 + 23 + lick * 80) * (1 - k * .21))
+      const tail = (1 - rise) * 23
+      rect(c,color,i, -h + k*4, 7, h)
+      if (i < 24 && h > 45) rect(c,color,i - tail*2,-h + k*4,tail*2+6,9)
+    }
+  }
+  for (let j = 0; j < 13; j++) {
+    const u = (pulse*.085 + j*.37)%1
+    rect(c,j%2 ? gold : '#ff5e1f',-32-134*u,-16-(j%5)*19-31*u,12*(1-u)+4,5)
+  }
+  c.restore()
+}
+
 function danger(c, { attack: a, time }) {
   if (a.age >= a.open) return
   const t = a.age - a.windup, p = Math.min(1, a.age / a.windup)
@@ -103,12 +128,8 @@ function danger(c, { attack: a, time }) {
     }
   }
   if (a.kind === 'sweep') {
-    const x = sweepX(a)
     if (active) {
-      for (let i = 0; i < 22; i++) {
-        const tail = (i * 79 + Math.floor(time*650)) % 180
-        rect(c, i%2 ? '#ffe970' : '#ff5a22', x-a.dir*(76+tail), 288 + i*6, -a.dir * (95-tail/2), 5)
-      }
+      fireRoll(c,a,time)
     } else {
       const dir = a.dir
       for (let j = 0; j < 7; j++) {
@@ -119,12 +140,16 @@ function danger(c, { attack: a, time }) {
   }
 }
 
-function prompt(c, { attack:a, hero }) {
-  if (a.answered || a.hit) return
+function prompt(c, { attack:a, hero, strike }) {
+  const tooFar = !inReach(hero.x)
+  const approach = hero.x < 480 ? 'D  БЛИЖЕ!' : 'A  БЛИЖЕ!'
   const t = a.windup - a.age
   let text, color = gold, fraction = 0
-  if (a.ready) {
-    text = 'ПРОБЕЛ  КОНТРА!'
+  if (a.answered || a.hit) {
+    if (!tooFar || !strike?.miss) return
+    text = approach
+  } else if (a.ready) {
+    text = tooFar ? approach : 'ПРОБЕЛ  КОНТРА!'
     color = mint
     fraction = (a.duration-a.age)/(a.duration-a.open)
   } else if (a.kind === 'wave') {
@@ -133,10 +158,12 @@ function prompt(c, { attack:a, hero }) {
   } else if (a.kind === 'sweep') {
     const dist = (hero.x-sweepX(a))*a.dir
     if (dist < -70 || hero.dash || hero.h > 96) return
-    text = dist < 480 ? 'SHIFT  РЫВОК!' : a.dir > 0 ? 'УДАР СЛЕВА!' : 'УДАР СПРАВА!'
+    text = dist < 480 ? 'SHIFT  РЫВОК!' : a.dir > 0 ? 'ОГОНЬ СЛЕВА!' : 'ОГОНЬ СПРАВА!'
   } else if (a.kind === 'slam') {
-    if (!inZone(a, hero.x)) return
-    text = a.dir < 0 ? 'D  ВПРАВО!' : 'A  ВЛЕВО!'
+    if (!inZone(a, hero.x)) {
+      if (!tooFar || !strike?.miss || inZone(a,480)) return
+      text = approach
+    } else text = a.dir < 0 ? 'D  ВПРАВО!' : 'A  ВЛЕВО!'
   } else {
     if (inZone(a, hero.x)) return
     text = hero.x < a.x ? 'D  В ПРОСВЕТ!' : 'A  В ПРОСВЕТ!'
@@ -174,10 +201,27 @@ function drawHero(c, state, hat) {
   c.restore()
   rect(c,ink,x-29,416,58,10)
   rect(c,hero.cooldown ? '#609bb6' : mint,x-26,419,52*(1-hero.cooldown/.73),4)
+  // Зарубки на торце доски отмечают края дистанции удара.
+  for (const side of [-1,1]) {
+    const edge = 480 + side * reach
+    const color = inReach(hero.x) ? '#b7d77d' : gold
+    rect(c,ink,edge - 4,426,8,13)
+    rect(c,color,edge - 2,428,4,9)
+    rect(c,color,edge,434,-side * 15,3)
+  }
 }
 
 function answer(c, { strike, impacts }) {
-  if (strike && strike.age < .29) {
+  if (strike?.miss && strike.age < .22) {
+    const dir = strike.x < 480 ? 1 : -1
+    c.save()
+    c.globalAlpha = 1 - strike.age/.22
+    for (let i = 0; i < 18; i++) {
+      const u = i/17
+      rect(c, i<11 ? '#80c645' : '#d6ff65',strike.x+dir*56*Math.sin(u*1.6),strike.y-54+u*57,5,7)
+    }
+    c.restore()
+  } else if (strike && !strike.miss && strike.age < .29) {
     const { x, y, age, crit, kind } = strike
     const basic = kind === 'light'
     c.save()
@@ -209,7 +253,7 @@ export function drawFinale(c, state, hat, bossHeat, ending = 0) {
   const t = time + ending
   const elapsed = attack.age - attack.windup
   const pound = elapsed >= 0 && ['slam','wave'].includes(attack.kind) ? Math.max(0,1-elapsed/.24) : 0
-  const knock = strike ? Math.max(0,1-strike.age/.28) * (strike.kind === 'light' ? .21 : 1) : 0
+  const knock = strike && !strike.miss ? Math.max(0,1-strike.age/.28) * (strike.kind === 'light' ? .21 : 1) : 0
   const shake = ending ? 13*(1-ending) : Math.max(pound*6, knock*11, hero.hurt*21)
   c.save()
   c.imageSmoothingEnabled = false
