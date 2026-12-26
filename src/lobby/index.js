@@ -1,30 +1,35 @@
 import './lobby.css'
 import { sfx, setVolume } from '../sound.js'
-import { hats, items, buy } from '../profile/index.js'
-import { icon } from './icons.js'
-import { drawBath } from '../art/bath.js'
-import { drawBather } from '../art/bather.js'
+import { supplies, mountGoods } from './goods.js'
+import { drawRoom } from './room.js'
 
-const image = id => `<span class="item-art">${icon(id)}</span>`
-const discount = h => `−${Math.round(h.protection * 100)}% к нагреву со временем`
-const balance = n => `<span class="wallet" aria-label="Венички: ${n}">${image('birch')}${n}</span>`
+const back = '<button id="close" aria-label="Назад">← Назад</button>'
+const titles = { shop: 'Банная лавка', bag: 'Инвентарь', settings: 'Настройки' }
+const directions = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -3, KeyW: -3, ArrowDown: 3, KeyS: 3 }
 
 export function showLobby(root, { levels, profile, save, start, train }) {
-  let index = 0
-  let animation
-  function render() {
-    cancelAnimationFrame(animation)
+  root.innerHTML = `<canvas class="room" width="960" height="480" aria-label="Парная"></canvas>
+    <section class="lobby"></section>`
+  const ctx = root.querySelector('.room').getContext('2d')
+  ctx.imageSmoothingEnabled = false
+  const ui = root.querySelector('.lobby')
+  let screen, frame, tick, opened, sale = -1000, index = 0
+
+  function paint(ms) {
+    const entering = Math.max(0, 1 - (ms - opened) / 310) ** 3
+    const sold = Math.max(0, 1 - (ms - sale) / 750)
+    drawRoom(ctx, screen, ms / 1000, entering, sold, profile.hat)
+    tick?.()
+    frame = requestAnimationFrame(paint)
+  }
+
+  function home(previous) {
     const level = levels[index]
-    root.innerHTML = `
-      <canvas class="room" width="320" height="160" aria-label="Парная"></canvas>
-      <div class="supplies-hud row">
-        ${image(profile.hat || 'none')}
-        ${items.map(i => image(i.id) + profile.stock[i.id]).join('')}
-        ${balance(profile.coins)}
-      </div>
-      <section class="menu">
-        <div class="eyebrow">Эпизод ${String(index+1).padStart(2, '0')} · ${level.boss}</div>
-        <h1>${level.title}</h1>
+    const stages = train ? level.phases.map((_, i) => `<button data-train="${i+1}" aria-label="Тренировка, полка ${i+1}">${i+1}</button>`).join('') : ''
+    ui.innerHTML = `${supplies(profile)}
+      <div class="menu">
+        <div class="episode">Эпизод ${String(index+1).padStart(2,'0')} <b>◆</b> ${level.boss}</div>
+        <h1>${level.title.split(' ').map(word => `<span>${word}</span>`).join(' ')}</h1>
         <nav>
           <button id="play">В парную</button>
           ${levels.length > 1 ? '<button id="next">Другой уровень</button>' : ''}
@@ -32,121 +37,107 @@ export function showLobby(root, { levels, profile, save, start, train }) {
           <button data-screen="bag">Инвентарь</button>
           <button data-screen="settings">Настройки</button>
         </nav>
-      </section>
-      <div class="key-help">↑ ↓ Выбор　 Enter Начать</div>
-      ${train ? '<div class="practice-links">Тренировка ' + [1, 2, 3].map(n => '<button data-train="' + n + '">' + n + '</button>').join('') + '</div>' : ''}
-      <dialog class="store" aria-labelledby="panel-title"></dialog>`
+      </div>
+      <div class="lobby-foot"><span><kbd>↑ ↓</kbd> Выбор　<kbd>Enter</kbd> Открыть</span>
+      ${stages ? `<div class="practice-links">Тренировка ${stages}</div>` : ''}</div>`
 
-    const ctx = root.querySelector('.room').getContext('2d')
-    ctx.scale(1/3, 1/3)
-    ctx.imageSmoothingEnabled = false
-    function paint(ms) {
-      const time = ms / 1000
-      drawBath(ctx, 1, time)
-      drawBather(ctx, 724, 403, { boss: true, flip: true, scale: 2.9, time, seated: true })
-      animation = requestAnimationFrame(paint)
+    for (const el of ui.querySelectorAll('nav button')) {
+      el.onmouseenter = () => el.focus()
+      el.onfocus = () => sfx('move')
+      el.onclick = () => {
+        sfx('select')
+        if (el.id === 'play') start(level)
+        else if (el.id === 'next') {
+          index = (index + 1) % levels.length
+          open('home')
+        } else open(el.dataset.screen)
+      }
     }
-    paint(performance.now())
-    const menu = [...root.querySelectorAll('nav button')]
-    menu[0].focus()
-    for (const btn of root.querySelectorAll('[data-train]')) {
+    for (const btn of ui.querySelectorAll('[data-train]')) {
       btn.onclick = () => train(level, Number(btn.dataset.train))
     }
-    for (const button of menu) {
-      button.onmouseenter = () => button.focus()
-      button.onfocus = () => sfx('move')
+    const chosen = ui.querySelector(`[data-screen="${previous}"]`) ?? ui.querySelector('#play')
+    chosen.focus()
+  }
+
+  function settings() {
+    ui.innerHTML = `<section class="tuning">
+      <h2>Настройки</h2>
+      <label class="volume">Громкость <output></output>
+        <input type="range" min="0" max="100" value="${Math.round((profile.volume ?? .5) * 100)}"></label>
+      <label class="retry-option">
+        <input type="checkbox" aria-describedby="retry-hint" ${profile.retryPhase ? 'checked' : ''}>
+        Повтор с текущей полки
+      </label>
+      <p id="retry-hint">При повторе твой жар обнулится. Дед начнёт с порога полки. Потраченные предметы не вернутся.</p>
+      ${back}
+    </section>`
+    const volume = ui.querySelector('[type=range]')
+    const output = ui.querySelector('output')
+    output.value = volume.value + '%'
+    volume.oninput = () => {
+      output.value = volume.value + '%'
+      profile.volume = volume.valueAsNumber / 100
+      setVolume(profile.volume)
+      save()
     }
-    root.onkeydown = e => {
-      if (root.querySelector('dialog').open) return
-      const delta = {ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1}[e.code]
-      if (delta) {
-        e.preventDefault()
-        menu[(menu.indexOf(document.activeElement) + delta + menu.length) % menu.length].focus()
-      }
-    }
-    menu[0].onclick = () => {
-      cancelAnimationFrame(animation)
-      root.onkeydown = null
+    volume.onchange = () => sfx('move')
+    ui.querySelector('[type=checkbox]').onchange = event => {
+      profile.retryPhase = event.target.checked
       sfx('select')
-      start(level)
+      save()
     }
-    const next = root.querySelector('#next')
-    if (next) next.onclick = () => { index = (index + 1) % levels.length; render() }
-    for (const btn of root.querySelectorAll('[data-screen]')) {
-      btn.onclick = () => { sfx('select'); openPanel(btn.dataset.screen) }
-    }
+    volume.focus()
   }
 
-  function openPanel(screen) {
-    const dialog = root.querySelector('dialog')
-    const title = { shop: 'Магазин', bag: 'Инвентарь', settings: 'Настройки' }[screen]
-    const header = `
-      <header class="row spread"><h2 id="panel-title">${title}</h2>
-        ${screen === 'settings' ? '' : balance(profile.coins)}
-        <button id="close" aria-label="Закрыть">✕</button></header>`
-    if (screen === 'settings') {
-      dialog.innerHTML = `${header}
-        <label class="retry-option">
-          <input type="checkbox" aria-describedby="retry-hint" ${profile.retryPhase ? 'checked' : ''}>
-          После поражения начинать с текущей полки
-        </label>
-        <p id="retry-hint" class="muted">При повторе ваш жар сбросится до нуля, а жар деда вернётся
-          к порогу этой полки. Потраченные предметы не вернутся.</p>
-        <label class="volume">Громкость <input type="range" min="0" max="100"
-          value="${(profile.volume ?? 0.5) * 100}"></label>`
-      const volume = dialog.querySelector('[type=range]')
-      volume.oninput = () => {
-        profile.volume = volume.valueAsNumber / 100
-        setVolume(profile.volume)
-        save()
-      }
-      volume.onchange = () => sfx('move')
-      dialog.querySelector('input').onchange = event => {
-        profile.retryPhase = event.target.checked
-        save()
-      }
-    } else {
-      showProducts(dialog, screen, header)
-    }
-    dialog.querySelector('#close').onclick = () => dialog.close()
-    if (!dialog.open) {
-      dialog.onclose = screen === 'settings' ? null : render
-      dialog.showModal()
-    }
+  function goods(product) {
+    const bag = screen === 'bag'
+    ui.innerHTML = `<header class="stall-head">${back}<h2>${titles[screen]}</h2>${supplies(profile)}</header>
+      <div class="quips" hidden></div>
+      <div class="sales-talk" role="status"></div>
+      <div class="wares"></div>
+      <div class="lobby-foot"><span><kbd>↑ ↓ ← →</kbd> Выбор　<kbd>Enter</kbd> ${bag ? 'Выбрать' : 'Купить'}　<kbd>Esc</kbd> Назад</span>
+        <button class="switch-view">${bag ? 'Магазин' : 'Инвентарь'} →</button></div>`
+    tick = mountGoods(ui, { profile, bag, save, open, bought: () => { sale = performance.now() } })
+    ui.querySelector('.switch-view').onclick = () => open(bag ? 'shop' : 'bag', profile.hat)
+    const preferred = product || (bag ? profile.hat || 'water' : 'linen')
+    const first = ui.querySelector(`[data-buy="${preferred}"]`) ?? ui.querySelector('.ware')
+    first.focus()
   }
 
-  function showProducts(dialog, screen, header) {
-    const shop = screen === 'shop'
-    const products = [...hats, ...items].filter(p => shop || p.target || profile.owned.includes(p.id))
-    dialog.innerHTML = `${header}
-      ${shop ? '' : '<canvas width="340" height="152" aria-label="Ваш персонаж"></canvas>'}
-      ${products.map(p => {
-        const owned = profile.owned.includes(p.id)
-        const active = profile.hat === p.id
-        const count = profile.stock[p.id]
-        const description = p.target
-          ? `${p.target === 'player' ? 'Вам' : 'Боссу'} ${p.amount > 0 ? '+' : ''}${p.amount} жара · В запасе ${count}`
-          : discount(p)
-        return `<div class="product">${image(p.id)}
-          <div><strong>${p.name}${p.target ? '' : ' шапка'}</strong><p class="muted">${description}</p></div>
-          ${!shop && p.target ? '' : `<button data-buy="${p.id}"
-            ${active || (!owned && profile.coins < p.price) ? 'disabled' : ''}>
-            ${active ? 'Надето' : owned ? 'Надеть' : balance(p.price)}</button>`}
-        </div>`
-      }).join('')}
-      <p class="muted">${shop ? 'Купленная шапка надевается сразу.' : 'В бою нажмите Q для воды или E для пара.'}</p>`
-    if (!shop) {
-      drawBather(dialog.querySelector('canvas').getContext('2d'), 160, 143, { hat: profile.hat })
-    }
-    for (const button of dialog.querySelectorAll('[data-buy]')) {
-      button.onclick = () => {
-        if (buy(profile, button.dataset.buy)) { sfx('item'); save(); openPanel(screen) }
-      }
-    }
+  function open(next, product) {
+    const previous = screen
+    screen = next
+    tick = null
+    sale = -1000
+    opened = performance.now()
+    ui.className = 'lobby ' + next
+    if (next === 'home') return home(previous)
+    if (next === 'settings') settings()
+    else goods(product)
+    ui.querySelector('#close').onclick = () => { sfx('select'); open('home') }
   }
-  render()
+
+  root.onkeydown = event => {
+    if (event.code === 'Escape' && screen !== 'home') {
+      event.preventDefault()
+      open('home')
+      return
+    }
+    const delta = directions[event.code]
+    if (!delta || screen === 'settings') return
+    const menu = screen === 'home'
+    const buttons = [...ui.querySelectorAll(menu ? 'nav button' : '.ware')]
+    const i = buttons.indexOf(document.activeElement)
+    if (i < 0) return
+    event.preventDefault()
+    const step = menu ? Math.sign(delta) : delta
+    buttons[(i + step + buttons.length) % buttons.length].focus()
+  }
+  open('home')
+  paint(performance.now())
   return () => {
-    cancelAnimationFrame(animation)
+    cancelAnimationFrame(frame)
     root.onkeydown = null
   }
 }
