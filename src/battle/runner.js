@@ -1,5 +1,6 @@
 import './battle.css'
 import { sfx } from '../sound.js'
+import { playMusic, pauseMusic } from '../music.js'
 import { createBattle, stepBattle } from './index.js'
 import { drawBath } from '../art/bath.js'
 import { drawBather } from '../art/bather.js'
@@ -78,6 +79,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     if (!game || state.result) return
     clearKeys()
     paused = value
+    pauseMusic(paused)
     cover.hidden = !paused
     find('#pause').textContent = paused ? 'Продолжить' : 'Пауза · Esc'
     if (paused) {
@@ -128,6 +130,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     ctx.imageSmoothingEnabled = false
     game = module.createPhase({ hat: gear.hat })
     transition = skipIntro ? 0 : 1.65
+    playMusic(state.phase, transition)
     if (!skipIntro) sfx('steam')
     find('.phase-name').textContent = `${state.phase} / 3  ·  ${module.title}`
     find('.hint').textContent = module.hint

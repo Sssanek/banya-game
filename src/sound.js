@@ -1,3 +1,5 @@
+import { connectMusic, duckMusic } from './music.js'
+
 let context, master, noise
 let volume = 0.5
 
@@ -7,9 +9,10 @@ export function setVolume(value) {
   if (master) master.gain.setTargetAtTime(volume, context.currentTime, 0.005)
 }
 
-export function sfx(name, variant = 0) {
+export function wakeAudio() {
   const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext
-  if (!Audio || !volume) return
+  if (!Audio || !volume) return false
+  if (context?.state === 'running') return true
   const active = globalThis.navigator?.userActivation?.isActive
   try {
     if (!context) {
@@ -18,12 +21,19 @@ export function sfx(name, variant = 0) {
       master = context.createGain()
       master.gain.value = volume
       master.connect(context.destination)
+      connectMusic(context, master)
     }
     if (context.state === 'suspended') {
       if (active === false) return
       context.resume().catch(() => {})
     }
-  } catch { return }
+    return true
+  } catch { return false }
+}
+
+export function sfx(name, variant = 0) {
+  if (!wakeAudio()) return
+  if (name === 'boss' || name === 'hero' || name === 'gulp') duckMusic()
 
   const now = context.currentTime
   function play(source, output, duration, peak, attack = 0.002, hold = 0, start = now) {

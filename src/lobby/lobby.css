@@ -167,13 +167,14 @@
 }
 .quips::after { content:''; position:absolute; bottom:-1.5cqw; left:50%; border:solid transparent; border-width:1.55cqw 1.3cqw 0 0; border-top-color:#fff1ba }
 .tuning {
-  position:absolute; top:6.6cqw; left:6cqw; width:44cqw;
-  padding:3.5cqw; background:#231223ed;
+  position:absolute; top:50%; translate:0 -50%; left:6cqw; width:44cqw;
+  padding:3cqw; background:#231223ed;
   box-shadow:0 0 0 .3cqw #de8740,0 0 0 .7cqw #552131,0 0 0 1cqw #1d101d;
   animation:sweep-in .24s steps(8);
 }
 .tuning h2 { margin-bottom:3.1cqw }
 .volume { display:grid; grid-template-columns:1fr auto; gap:1.1cqw; color:#ffdc86 }
+.volume + .volume { margin-top:1.6cqw }
 .volume input { grid-column:1/-1; width:100%; margin:0; accent-color:#ffbd50; cursor:pointer }
 .retry-option { display:flex; align-items:center; gap:1cqw; margin:2.2cqw 0 .8cqw; cursor:pointer }
 .retry-option input { height:2cqw; width:2cqw; margin:0; accent-color:#ffbd50; cursor:pointer }

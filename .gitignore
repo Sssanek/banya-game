@@ -22,3 +22,6 @@ Desktop.ini
 node_modules/
 dist/
 .vite/
+
+# Original local soundtrack. The browser version lives in src/.
+/slonovia_noga 2.wav

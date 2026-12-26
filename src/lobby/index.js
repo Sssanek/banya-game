@@ -1,5 +1,6 @@
 import './lobby.css'
-import { sfx, setVolume } from '../sound.js'
+import { sfx, setVolume, wakeAudio } from '../sound.js'
+import { setMusicVolume } from '../music.js'
 import { supplies, mountGoods } from './goods.js'
 import { drawRoom } from './room.js'
 
@@ -63,8 +64,10 @@ export function showLobby(root, { levels, profile, save, start, train }) {
   function settings() {
     ui.innerHTML = `<section class="tuning">
       <h2>Настройки</h2>
-      <label class="volume">Громкость <output></output>
-        <input type="range" min="0" max="100" value="${Math.round((profile.volume ?? .5) * 100)}"></label>
+      <label class="volume">Общая громкость <output></output>
+        <input type="range" name="volume" min="0" max="100" value="${Math.round((profile.volume ?? .5) * 100)}"></label>
+      <label class="volume">Музыка <output></output>
+        <input type="range" name="musicVolume" min="0" max="100" value="${Math.round((profile.musicVolume ?? .7) * 100)}"></label>
       <label class="retry-option">
         <input type="checkbox" aria-describedby="retry-hint" ${profile.retryPhase ? 'checked' : ''}>
         Повтор с текущей полки
@@ -72,15 +75,19 @@ export function showLobby(root, { levels, profile, save, start, train }) {
       <p id="retry-hint">При повторе твой жар обнулится. Дед начнёт с порога полки. Потраченные предметы не вернутся.</p>
       ${back}
     </section>`
-    const volume = ui.querySelector('[type=range]')
-    const output = ui.querySelector('output')
-    output.value = volume.value + '%'
-    volume.oninput = () => {
-      output.value = volume.value + '%'
-      profile.volume = volume.valueAsNumber / 100
-      setVolume(profile.volume)
-      save()
+    for (const input of ui.querySelectorAll('[type=range]')) {
+      const output = input.parentElement.querySelector('output')
+      output.value = input.value + '%'
+      input.oninput = () => {
+        output.value = input.value + '%'
+        profile[input.name] = input.valueAsNumber / 100
+        if (input.name === 'volume') setVolume(profile.volume)
+        else setMusicVolume(profile.musicVolume)
+        wakeAudio()
+        save()
+      }
     }
+    const volume = ui.querySelector('[name=volume]')
     volume.onchange = () => sfx('move')
     ui.querySelector('[type=checkbox]').onchange = event => {
       profile.retryPhase = event.target.checked

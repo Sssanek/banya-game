@@ -1,7 +1,8 @@
 import '@fontsource/press-start-2p/cyrillic-400.css'
 import '@fontsource/press-start-2p/latin-400.css'
 import './style.css'
-import { setVolume } from './sound.js'
+import { setVolume, wakeAudio } from './sound.js'
+import { playMusic, setMusicVolume, pauseMusic } from './music.js'
 import { showLobby } from './lobby/index.js'
 import { runBattle } from './battle/runner.js'
 import { createProfile, hats, items, reward, useItem } from './profile/index.js'
@@ -24,6 +25,10 @@ function loadProfile() {
 
 const profile = loadProfile()
 setVolume(profile.volume ?? 0.5)
+setMusicVolume(profile.musicVolume ?? .7)
+// Прямой вход на тренировку тоже должен разблокировать звук без клика по меню.
+window.addEventListener('pointerdown', wakeAudio, true)
+window.addEventListener('keydown', wakeAudio, true)
 function save() {
   try { localStorage.setItem(saveKey, JSON.stringify(profile)) }
   catch { console.warn('Прогресс сохранён только до закрытия страницы') }
@@ -31,6 +36,7 @@ function save() {
 
 function lobby() {
   stopScene?.()
+  playMusic(0)
   if (import.meta.env.DEV && location.search.includes('phase=')) history.replaceState(null, '', location.pathname)
   stopScene = showLobby(root, { levels, profile, save, start, train: import.meta.env.DEV ? train : null })
 }
@@ -60,6 +66,7 @@ function start(level, startPhase = 1, practice = false) {
     retryPhase: profile.retryPhase,
     leave: lobby,
     finish(result) {
+      pauseMusic(true)
       if (practice) return 0
       const coins = reward(profile, result)
       save()
