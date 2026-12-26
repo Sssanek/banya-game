@@ -1,4 +1,4 @@
-import { drawBather } from '../../art/bather.js'
+import { drawPortrait } from './portraits.js'
 import { sfx } from '../../sound.js'
 import { lines } from './lines.js'
 
@@ -58,12 +58,11 @@ export function createDialogue(shelf, random = Math.random) {
   return { update, get current() { return current } }
 }
 
-export function drawDialogue(ctx, line, hat) {
+export function drawDialogue(ctx, line, hat, shelf, heat) {
   if (!line) return
   const { age, duration, rows, printed } = line
   const boss = line.speaker === 'boss'
   const color = boss ? '#ffae50' : '#79ffde'
-  const bob = age < line.voice ? 2 : 0
   const enter = Math.min(1, age * 8, (duration - age) * 9)
   ctx.save()
   ctx.translate(642 + Math.round(25 * (1 - enter) ** 2), 68)
@@ -75,12 +74,11 @@ export function drawDialogue(ctx, line, hat) {
   ctx.fillRect(4, 0, 60, 4)
   ctx.fillRect(4, 72, 294, 3)
   ctx.save()
-  ctx.beginPath()
-  ctx.rect(4, 4, 60, 64)
-  ctx.clip()
-  ctx.fillStyle = boss ? '#983b24' : '#146357'
-  ctx.fillRect(4, 4, 60, 64)
-  drawBather(ctx, 34, 110 - bob, { boss, hat: boss ? null : hat, scale: .86, time: age, broom: false })
+  ctx.translate(4, 4)
+  drawPortrait(ctx, {
+    boss, hat, shelf, heat: (boss ? heat?.boss : heat?.player) ?? 0,
+    time: age, talking: line.printed < line.letters.length,
+  })
   ctx.restore()
   ctx.font = '16px "Press Start 2P", monospace'
   ctx.textAlign = 'left'

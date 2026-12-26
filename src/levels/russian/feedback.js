@@ -2,7 +2,7 @@ import { sfx } from '../../sound.js'
 import { drawCombo } from './combo.js'
 import { createDialogue, drawDialogue } from './dialogue.js'
 
-// В финале между двумя успешными контратаками проходит около 2,45 с.
+// В финале серия должна пережить следующий замах деда.
 export function createCombo(shelf) {
   const state = { combo: 0, comboHeat: 0, hits: [], time: 0, comboAge: 0, streak: 0, window: shelf === 3 ? 3 : 1.65 }
   function reset() {
@@ -45,6 +45,7 @@ export function withFeedback(scene, shelf, hat) {
   const combo = createCombo(shelf)
   const dialogue = createDialogue(shelf)
   return {
+    drawVictory: scene.drawVictory,
     update(dt, input, hit) {
       combo.tick(dt)
       let topic
@@ -55,10 +56,10 @@ export function withFeedback(scene, shelf, hat) {
       if (action === 'dash') sfx('dash')
       dialogue.update(dt, topic ?? action)
     },
-    draw(ctx) {
-      scene.draw(ctx)
+    draw(ctx, heat) {
+      scene.draw(ctx, heat)
       drawCombo(ctx, combo.state)
-      drawDialogue(ctx, dialogue.current, hat)
+      drawDialogue(ctx, dialogue.current, hat, shelf, heat)
     },
   }
 }

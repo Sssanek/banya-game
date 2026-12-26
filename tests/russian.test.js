@@ -8,11 +8,16 @@ function keysAt(phase, seconds) {
   if (phase === 1) return [seconds % 2.4 < 1.95 ? 'KeyD' : 'KeyA', 'Space']
   if (phase === 2) return [seconds % 3 < 1.5 ? 'KeyD' : 'KeyA']
 
-  // В финале перебегаем на другую половину и отвечаем одним взмахом.
-  const cycle = 2.45
-  const turn = seconds % cycle
-  if (turn >= 0.76 && turn < 1.56) return [Math.floor(seconds / cycle) % 2 ? 'KeyA' : 'KeyD']
-  return turn >= 1.9 ? ['Space'] : []
+  // Запись под 140 BPM. Через восемь замахов дед ускоряется на одну долю.
+  const beats = seconds * 140 / 60
+  const fast = beats >= 48
+  const bar = fast ? 5 : 6
+  const elapsed = fast ? beats - 48 : beats
+  const attack = Math.floor(elapsed / bar) % 4
+  const turn = (elapsed % bar) * 60 / 140 + (fast ? .18 : 0)
+  const dodge = [.6, 1, .6, 1.1][attack]
+  if (turn >= dodge && turn < dodge + .08) return [attack === 1 ? 'KeyW' : 'ShiftLeft']
+  return turn >= 1.85 ? ['Space'] : []
 }
 
 test('Русская баня проходима без предметов и шапки при 30, 60 и 120 FPS', async () => {
@@ -21,7 +26,8 @@ test('Русская баня проходима без предметов и ш
     const played = []
     for (const load of phases) {
       const phase = battle.phase
-      const scene = (await load()).createPhase()
+      // Фиксируем порядок атак для записи. Перемешивание проверяется в тестах финала.
+      const scene = (await load()).createPhase(phase === 3 ? { random: () => .99 } : {})
       let previous = []
       for (let frame = 0; frame < fps * 300 && !battle.result && battle.phase === phase; frame++) {
         const keys = keysAt(phase, frame / fps)

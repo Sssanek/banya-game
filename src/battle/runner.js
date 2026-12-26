@@ -95,6 +95,20 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     sfx('end')
     const won = state.result === 'victory'
     const coins = finish(state.result)
+    // Награда уже сохранена, даже если во время финала выйти в лобби.
+    if (won && game.drawVictory) {
+      const start = performance.now()
+      function victory(now) {
+        const progress = Math.min(1, (now - start) / 1400)
+        game.drawVictory(ctx, progress)
+        if (progress < 1) animation = requestAnimationFrame(victory)
+        else showResult(won, coins)
+      }
+      animation = requestAnimationFrame(victory)
+    } else showResult(won, coins)
+  }
+
+  function showResult(won, coins) {
     const nextPhase = !won && retryPhase ? state.phase : 1
     cover.hidden = false
     cover.innerHTML = `<h2>${won ? 'Пересидели!' : 'Перегрев!'}</h2>
@@ -169,7 +183,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       drawBath(ctx, state.phase, now / 1000)
       ctx.save()
       if (transition) interlude(ctx, state.phase, gear.hat, transition, now / 1000)
-      else game.draw(ctx)
+      else game.draw(ctx, { player: state.player, boss: state.boss })
       ctx.restore()
       waterAge += dt
       drawWater(ctx, waterAge)

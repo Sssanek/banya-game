@@ -1,0 +1,214 @@
+import { clamp, sweepX } from './fight.js'
+
+const ink = '#210f23', deep = '#54172c', red = '#ad2332', scarlet = '#eb4331'
+const skin = '#ff9560', hot = '#f35832', shade = '#ac3233', gold = '#ffbd41'
+const linen = '#ffedbc', amber = '#ffbf78', ash = '#bc6961', light = '#fffbe1'
+
+// Рисуем на отдельной сетке. У рук, головы и корпуса разные точки вращения.
+function shape(c, fill, points, stroke = null, width = 2) {
+  c.beginPath()
+  for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1])
+  c.closePath()
+  if (stroke) {
+    c.strokeStyle = stroke
+    c.lineWidth = width
+    c.stroke()
+  }
+  c.fillStyle = fill
+  c.fill()
+}
+
+function box(c, fill, x, y, w, h) {
+  c.fillStyle = fill
+  c.fillRect(x, y, w, h)
+}
+
+function mirror(c, draw) {
+  for (const sign of [-1, 1]) {
+    c.save()
+    c.scale(sign, 1)
+    draw(sign)
+    c.restore()
+  }
+}
+
+function robe(c, rage) {
+  shape(c, deep, [-100,74,-96,44,-87,28,-68,17,-33,9,33,9,68,17,87,28,96,44,100,74], ink, 5)
+  mirror(c, () => {
+    shape(c, red, [32,13,66,18,84,30,92,49,76,39,81,48,58,36,52,59,24,71,34,39])
+    shape(c, scarlet, [42,14,67,18,85,29,92,46,75,30,64,27,74,34,55,28])
+    shape(c, gold, [48,14,68,18,86,29,89,37,82,30,64,20])
+    shape(c, ink, [34,10,54,16,59,26,42,49,37,66,28,68,36,49,10,68,2,61,40,28])
+    for (let i = 0; i < 3; i++) box(c, '#832238', 55 + i * 6, 49 + i * 3, 4, 2)
+  })
+  shape(c, '#812034', [-36,8,35,8,9,49,-13,62,-40,33], ink)
+  shape(c, '#da5629', [-40,11,-26,10,15,48,6,60,-45,21], ink)
+  shape(c, '#a82d2d', [-34,74,35,12,47,22,-16,78], ink, 3)
+  shape(c, rage ? '#ffcb55' : '#e88a42', [-30,73,36,15,40,19,-22,75])
+}
+
+function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
+  const breath = a.kind === 'furnace' && a.age >= a.windup - .32 && a.age < a.open
+  const grimace = recoil > .18 || exhausted
+  const iris = Math.round((hero.x - 480) / 145)
+  // Войлочная шапка с петлёй и кокардой.
+  shape(c, scarlet, [-5,-34,-6,-41,-3,-44,3,-44,6,-41,4,-34,1,-34,2,-41,-2,-41,-1,-34], ink)
+  shape(c, linen, [-42,-11,-33,-18,-29,-28,-20,-34,-8,-37,13,-36,24,-32,31,-24,35,-17,42,-12,41,-6,-41,-6], ink, 3)
+  shape(c, amber, [-40,-11,-30,-23,-25,-28,-28,-19,-23,-22,-30,-13,18,-14,16,-29,25,-16,22,-27,28,-23,37,-12,40,-8,-40,-7])
+  shape(c, light, [-22,-24,-17,-32,-4,-35,8,-34,-6,-32,-16,-28])
+  shape(c, ash, [-39,-9,-17,-14,2,-15,19,-14,37,-11,40,-7,0,-10,-39,-5])
+  shape(c, red, [-42,-11,-29,-15,-12,-17,12,-17,29,-15,42,-11,43,-6,17,-10,-17,-10,-43,-6], ink)
+  shape(c, gold, [-39,-10,-23,-14,-4,-15,22,-14,38,-10,20,-12,-20,-12])
+  shape(c, red, [0,-34,3,-27,11,-26,5,-21,7,-14,0,-18,-7,-14,-5,-21,-11,-26,-3,-27], deep, 2)
+  shape(c, scarlet, [0,-33,2,-26,8,-25,1,-23,-5,-18,-4,-22,-8,-25,-2,-25])
+  box(c, gold, -2,-26,3,2)
+
+  // Обожжённые щёки, уши, глаза под массивными бровями.
+  const boiling = heat >= 90
+  shape(c, boiling ? scarlet : hot, [-37,-6,-23,-10,23,-10,37,-6,35,15,20,27,0,32,-21,26,-35,16], ink, 3)
+  mirror(c, side => {
+    shape(c, shade, [32,1,39,-3,45,0,46,7,40,13,34,11], ink, 3)
+    shape(c, skin, [38,1,42,0,45,3,43,7,42,4,39,4,37,8])
+    shape(c, deep, [29,-7,38,-6,34,12,30,9,28,3])
+    shape(c, boiling ? hot : skin, [3,-7,24,-9,27,2,31,6,25,11,19,8,9,12,3,7])
+    shape(c, shade, [5,3,11,4,20,0,29,2,23,7,16,6,10,9])
+    shape(c, ink, [3,4,7,-3,22,-7,28,-5,25,2,19,6,10,6])
+    if (!grimace) {
+      const glow = a.age >= a.windup - .3 && a.age < a.open
+      shape(c, rage ? '#ff3a21' : gold, [7,3,23,-4,22,1,18,4,10,5])
+      if (glow) box(c, '#ffdb4b80', 7,0,33,2)
+      shape(c, light, [8,3,22,-2,17,3,11,4])
+      if (!glow) box(c, red, 14 + iris * side,0,3,4)
+    } else {
+      shape(c, hot, [6,4,18,-2,27,1,16,1])
+    }
+    shape(c, linen, [2,-3,18,-11,29,-11,25,-8,31,-9,27,-4,16,-2,5,4], ink, 2)
+    shape(c, ash, [5,1,25,-6,20,-3,5,4])
+    shape(c, deep, [1,-3,2,-8,6,-9,3,-7])
+    if (boiling && !grimace) {
+      // Искры вырываются из глаз синхронно с портретом в диалоге.
+      for (let i = 0; i < 16; i++) {
+        const y = Math.round(1 - i*.55 + Math.sin(i*.68-time*13) * i*.19)
+        box(c, i<10 ? '#ff451f' : '#e5362288', 17+i*2, y-1, 3, 3)
+        box(c, i<5 ? light : gold, 16+i*2, y, 3, 1)
+      }
+    }
+    box(c, amber, 24,5,4,2)
+    box(c, red, 26,8,3,1)
+  })
+  // Борода отстаёт от лица на один взмах.
+  c.save()
+  c.translate(0, Math.round(Math.sin(time * 6) + (breath ? 3 : 0)))
+  shape(c, ash, [-36,7,-29,12,-18,11,0,15,18,11,29,12,36,7,37,19,33,17,32,28,28,25,24,35,19,32,14,39,10,36,1,45,-8,39,-13,41,-21,33,-25,35,-31,25,-33,26,-37,16,-35,17], ink, 3)
+  shape(c, amber, [-35,10,-31,14,-17,12,0,17,18,12,34,11,34,18,29,16,27,26,22,22,21,31,16,28,11,35,9,31,1,41,-3,37,-4,33,-8,36,-16,29,-16,34,-23,25,-25,30,-31,20,-33,20])
+  shape(c, linen, [-29,16,-15,12,7,19,26,13,25,21,19,20,14,29,14,23,6,32,3,29,-1,37,-4,28,-6,32,-14,22,-13,28,-22,21,-25,24])
+  shape(c, ink, [-16,16,-10,12,10,12,16,16,9,breath?29:22,0,breath?31:24,-9,breath?29:22])
+  if (breath) box(c, gold, -7,19,14,7)
+  else if (!grimace) {
+    shape(c, light, [-13,20,-6,15,7,15,13,20,8,21,0,19,-9,21])
+    for (const x of [-7,0,7]) box(c, ash,x,17,1,3)
+  }
+  else box(c, '#ff7958',-7,20,13,2)
+  c.restore()
+  mirror(c, () => {
+    shape(c, linen, [0,9,9,8,24,13,31,12,36,8,34,15,29,20,21,21,12,18,0,14], deep, 2)
+    shape(c, amber, [4,13,21,17,29,17,34,13,30,18,24,20,17,19])
+    shape(c, light, [6,9,14,10,23,14,29,14,25,16,12,13])
+  })
+  shape(c, scarlet, [-8,6,-3,1,3,1,8,6,8,10,4,13,-5,13,-9,10], deep)
+  shape(c, skin, [-7,6,-3,2,3,2,6,6,4,9,-6,9])
+  box(c, linen,-4,4,5,2)
+}
+
+function fist(c, lit) {
+  shape(c, shade, [-14,-12,-7,-19,9,-17,17,-9,20,3,16,15,9,20,-10,20,-18,11,-21,0], ink, 3)
+  shape(c, hot, [-13,-12,11,-12,17,-4,15,6,7,14,-8,14,-16,6])
+  for (let i = 0; i < 4; i++) {
+    const x = -19 + i * 9, y = [-9,-15,-17,-14][i]
+    shape(c, skin, [x,y+3,x+3,y,x+8,y,x+10,y+3,x+9,4,x+6,7,x+1,5], deep, 2)
+    shape(c, hot, [x+1,0,x+6,-2,x+8,y+3,x+9,2,x+6,5,x+1,4])
+    box(c, lit ? light : amber,x+2,y+2,5,3)
+    box(c, scarlet,x+2,y+8,4,1)
+  }
+  shape(c, hot, [18,0,11,-2,1,0,-5,5,-3,11,7,11,13,16,18,13,21,9], deep, 2)
+  shape(c, skin, [17,1,10,0,1,1,-4,5,-2,8,7,7,13,11,17,9])
+  box(c, amber,0,3,6,3)
+  if (lit) {
+    shape(c, gold, [-20,4,-13,12,-6,15,8,15,17,11,11,18,-10,18,-17,13])
+    box(c, light,-8,16,15,2)
+  }
+}
+
+function handPose(side, a, time) {
+  const t = a.age - a.windup
+  const wind = clamp(a.age / (a.windup - .18), 0, 1)
+  const drop = clamp(1 + t / .18, 0, 1) ** 2
+  const hold = 1 - clamp((t - a.active) / .3, 0, 1)
+  const x = 480 + side * 263, y = 258 + Math.sin(time * 5 + side) * 10
+  const lit = (a.kind === 'wave' || side === a.dir) && hold > .3
+  if (a.kind === 'wave' || (a.kind === 'slam' && side === a.dir)) {
+    const target = a.kind === 'wave' ? 480 + side * 355 : a.x
+    return { x: x + (target - x) * wind * hold, y: y + ((139 - y) * wind + 188 * drop) * hold,
+      size: 1.2 + .51 * wind * hold, lit }
+  }
+  if (a.kind === 'sweep' && side === -a.dir) {
+    const travel = Math.max(-100, Math.min(1060, sweepX(a)))
+    const move = Math.min(1, a.age / .47) * hold
+    // На обратном пути рука поднимается, чтобы не казаться вторым ударом.
+    return { x: x + (travel - x) * move, y: y + (344 - y) * move - 140 * Math.sin(hold * Math.PI), size: 1.42, lit: true }
+  }
+  return { x, y, size: 1.22, lit: false }
+}
+
+let sprite
+export function drawGiant(ctx, state, heat, fall = 0) {
+  if (!sprite) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 160
+    sprite = canvas.getContext('2d')
+  }
+  const c = sprite
+  c.clearRect(0,0,320,160)
+  c.lineJoin = 'bevel'
+  const { time, rage, hero, attack: a, strike } = state
+  const recoil = strike ? Math.max(0, 1 - strike.age / .4) ** 2 * (strike.kind === 'light' ? .24 : 1) : 0
+  const idle = Math.sin(time * 3.6)
+  const focus = Math.round((hero.x - 480) / 30)
+  const x = 160 + Math.round(focus * .46 + Math.sin(time * 1.8) * 3)
+  const y = 59 + Math.round(2 * idle - 6 * recoil + 28 * (1 - Math.min(1, time * 2.7)) ** 2)
+  c.save()
+  c.translate(0, Math.floor(111 * fall ** 2))
+  c.save()
+  c.translate(x, y)
+  robe(c, rage)
+  c.restore()
+  c.save()
+  c.translate(x + Math.round(focus * .5), y)
+  c.rotate(.032 * idle + .17 * recoil * Math.sign(480 - hero.x) + fall * .42)
+  face(c, state, recoil, fall > 0, heat)
+  c.restore()
+  for (const side of [-1,1]) {
+    const hand = handPose(side, a, time)
+    const px = hand.x / 3, py = hand.y / 3
+    const ax = x + side * 68, ay = y + 39
+    c.save()
+    c.translate(ax, ay)
+    c.rotate(Math.atan2(py - ay, px - ax))
+    const length = Math.hypot(px - ax, py - ay)
+    for (const [color,w] of [[ink,21],[deep,18],[red,12]]) box(c,color,-4,-w,length + 4,w * 2)
+    box(c,scarlet,0,-14,length,5)
+    box(c,ink,length - 25,-20,14,40)
+    box(c,gold,length - 23,-18,9,36)
+    box(c,hot,length - 20,-18,4,36)
+    c.restore()
+    c.save()
+    c.translate(Math.round(px),Math.round(py))
+    c.scale(-side * hand.size,hand.size)
+    c.rotate(.09 * Math.sin(time * 4) - .15)
+    fist(c, hand.lit)
+    c.restore()
+  }
+  c.restore()
+  ctx.drawImage(c.canvas,0,0,960,480)
+}
