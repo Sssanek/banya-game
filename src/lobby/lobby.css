@@ -1,0 +1,70 @@
+.menu {
+  position: absolute;
+  inset: 0;
+  padding: 5.2cqw 7cqw;
+  background: linear-gradient(90deg,#100913ef, #23111b94 32%, transparent 63%);
+}
+.menu h1 {
+  font: 6.4cqw/1.21 var(--pixel);
+  width: 7em;
+  margin: 1.35cqw 0 2.6cqw;
+  text-transform: uppercase;
+  color: #fff2bd;
+  letter-spacing: -.06em;
+  text-shadow: 0 .5cqw #df8442, 0 1cqw #742c29, .4cqw 1.4cqw #200e16;
+}
+.menu .eyebrow, .key-help { font: 1.1cqw var(--pixel); letter-spacing: .03em }
+.menu nav { display:grid; justify-items:start; gap:.3cqw }
+.menu button, .menu button:hover:enabled {
+  background:none;
+  position:relative;
+  font: 1.55cqw var(--pixel);
+  border:0;
+  padding: .85cqw 0;
+  color:#ffefdc;
+  text-shadow:0 .2em #200e16;
+}
+.menu button:focus, .menu button:hover:enabled { color:var(--gold); outline:none }
+.menu button:focus::before {
+  content: '▶';
+  position: absolute;
+  left: -2.9cqw;
+  animation: point .5s steps(3) infinite alternate;
+}
+@keyframes point { to { transform:translateX(.5cqw) } }
+.key-help { position:absolute; left:7%; bottom:4%; color:#f4d5ab; text-shadow:0 2px #140d19 }
+.wallet { display:inline-flex; align-items:center; gap:5px; color:var(--gold); font-size:18px; font-weight:800 }
+.item-art { display:inline-block; width:50px; height:50px }
+.wallet .item-art { width:28px; height:28px }
+.supplies-hud {
+  position:absolute; top:3%; right:2%; background:#1a0f19bf; padding:.5cqw 1.2cqw;
+  box-shadow:inset 0 0 0 .16cqw #e5af5e55;
+}
+.supplies-hud, .supplies-hud .wallet { font:1.35cqw var(--pixel); gap:.75cqw }
+.supplies-hud .item-art { width:3.1cqw; height:3.1cqw }
+.store {
+  background: var(--panel);
+  color: var(--cream);
+  width: min(95vw, 500px);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 24px;
+}
+.store::backdrop { background: #080e0cd6 }
+.store header { margin-bottom: 12px }
+.retry-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--edge);
+  padding: 18px 0 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.retry-option input { flex: none; margin: 0; width: 20px; height: 20px; accent-color: var(--gold); cursor: pointer }
+#retry-hint { line-height: 1.5; margin-left: 32px }
+.product { display: grid; align-items: center; grid-template-columns: auto 1fr auto; gap: 12px; padding: 12px 0; border-top: 1px solid var(--edge) }
+.product button { display: flex; align-items: center; min-height: 44px; padding-block: 6px }
+#panel-title { font: 16px var(--pixel) }
+.volume { display:flex; gap:16px; align-items:center; margin-top:24px }
+.volume input { flex:1; accent-color:var(--gold) }

@@ -1,0 +1,17 @@
+.arena { position:absolute; inset:0; background:#1b111a }
+.arena header,.meters,.arena .footer,.hint { position:absolute; z-index:1 }
+.arena header { inset:0 0 auto; padding: .7cqw 1cqw; background:linear-gradient(#140b14f2,#140b1477); height:5.5cqw }
+.arena button { font-size:1.15cqw; padding:.65cqw 1cqw; background:#1d1017b8 }
+.phase-name { font:1.15cqw/1.5 var(--pixel); max-width:22%; text-align:center }
+.meters { left:11%; right:11%; top:.8cqw; display:grid; grid-template-columns:1fr 1fr; gap:24cqw; pointer-events:none; font-size:1.28cqw }
+.meters output { font-variant-numeric:tabular-nums }
+.heat { position:relative; height:1.25cqw; background:#130e12; overflow:hidden; margin-top:.3cqw; outline:2px solid #fff5d766 }
+.heat div { height:100%; background:var(--mint) }
+.boss .heat div { background:#ff824e }
+.boss .heat::after { content:''; position:absolute; inset:0 33.333%; border-inline:2px solid #fff5d7aa }
+.cover:not([hidden]) { position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:2cqw; background:#130e12bb }
+.cover h2 { font:3.4cqw var(--pixel) }
+.cover .primary { background:var(--gold) }
+.arena .footer { bottom:0; width:100%; height:4.1cqw; padding:0 1cqw; background:#140d17dd }
+.footer .muted { display:none }
+.hint { bottom:1.15cqw; right:1.5cqw; font-weight:600; font-size:1.22cqw; z-index:2; max-width:72% }
