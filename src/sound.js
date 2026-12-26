@@ -26,10 +26,11 @@ export function sfx(name, variant = 0) {
   } catch { return }
 
   const now = context.currentTime
-  function play(source, output, duration, peak, attack = 0.002) {
+  function play(source, output, duration, peak, attack = 0.002, hold = 0) {
     const envelope = context.createGain()
     envelope.gain.setValueAtTime(0, now)
     envelope.gain.linearRampToValueAtTime(peak, now + attack)
+    if (hold) envelope.gain.linearRampToValueAtTime(peak * .8, now + attack + hold)
     envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration)
     output.connect(envelope).connect(master)
     source.start(now)
@@ -72,7 +73,7 @@ export function sfx(name, variant = 0) {
     throat.Q.value = boss ? 1.8 : 2.3
     throat.frequency.value = (boss ? 320 : 690) + (variant % 4) * 64
     source.connect(throat)
-    play(source, throat, duration, boss ? .26 : .13, .009)
+    play(source, throat, duration, boss ? .26 : .13, .009, boss ? .064 : .038)
   }
 
   switch (name) {
