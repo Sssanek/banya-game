@@ -5,7 +5,7 @@ import { createBattle, stepBattle } from './index.js';
 test('прямой старт каждой фазы задаёт её порог и скорость нагрева', () => {
   const starts = [
     [1, 0, 0.14, 0.04],
-    [2, 100 / 3, 0.20, 0.06],
+    [2, 100 / 3, 0.23, 0.07],
     [3, 200 / 3, 0.24, 0.08],
   ];
   for (const [phase, threshold, playerRate, bossRate] of starts) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createPhase } from './index.js'
 import { createBoss, updateBoss } from './boss.js'
+import { createBattle, stepBattle } from '../../../battle/index.js'
 
 // Пережидаем вееры и броски вёдер и сравниваем уклонения от первой завесы.
 function play(fps, start, dodge) {
@@ -92,7 +93,7 @@ function record(fps, direction = () => null) {
     const t = i / fps
     phase.update(1 / fps, { down: key => key === direction(t), pressed: () => false }, (target, amount) => {
       if (target === 'boss') {
-        assert.equal(amount, 0.23)
+        assert.equal(amount, 0.25)
         shots++
       } else burns.push({ t, amount })
     })
@@ -104,7 +105,7 @@ test('ведро падает в отмеченную точку, повторн
   for (const fps of [20, 30, 60, 120]) {
     const buckets = result => result.burns.filter(h => h.t >= 3.3 && h.t < 6.8)
     const still = buckets(record(fps))
-    assert.equal(still.length, 2)
+    assert.deepEqual(still.map(h => h.amount), [2, 2])
     assert.ok(Math.abs(still[0].t - 4.25) < 0.06)
     assert.ok(Math.abs(still[1].t - 5.85) < 0.06)
     const step = buckets(record(fps, t => t >= 3.55 && t < 4.05 ? 'KeyD' : null))
@@ -117,6 +118,7 @@ test('на поперечный налёт можно ответить шаго�
     const rush = result => result.burns.filter(h => h.t >= 8.95 && h.t < 11.6)
     const idle = rush(record(fps))
     assert.equal(idle.length, 1)
+    assert.equal(idle[0].amount, 2.4)
     assert.ok(idle[0].t > 10.1 && idle[0].t < 10.9)
     for (const [start, escape] of [['KeyW', 'KeyS'], ['KeyS', 'ArrowUp']]) {
       const result = record(fps, t => t < 1 ? start : t >= 9.3 && t < 9.8 ? escape : null)
@@ -129,8 +131,30 @@ test('автострельба догоняет деда с обоих краё�
   for (const key of ['KeyA', 'KeyD']) {
     const { shots, burns } = record(60, () => key)
     assert.ok(shots >= 63 && shots <= 67)
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 0.95), 'повторный веер')
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 0.9), 'повторная завеса')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 1.5), 'повторный веер')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 1.4), 'повторная завеса')
+  }
+})
+
+test('вторая полка без предметов длится 40–55 секунд, уклонения экономят жар', () => {
+  function run(fps, dodge) {
+    const battle = createBattle({ phase: 2 })
+    const game = createPhase()
+    let i = 0
+    while (battle.phase === 2 && !battle.result && i < fps * 56) {
+      const direction = i / fps % 3 < 1.5 ? 'KeyD' : 'KeyA'
+      const hits = []
+      const input = { down: key => dodge && key === direction, pressed: () => false }
+      game.update(1 / fps, input, (target, amount) => hits.push({ target, amount }))
+      stepBattle(battle, 1 / fps, hits)
+      i++
+    }
+    assert.equal(battle.phase, 3)
+    assert.ok(i / fps >= 40 && i / fps <= 55)
+    return battle.player
+  }
+  for (const fps of [20, 30, 60, 120]) {
+    assert.ok(run(fps, false) - run(fps, true) >= 20, 'движение должно заметно снижать нагрев')
   }
 })
 

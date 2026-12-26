@@ -131,15 +131,15 @@ export function updateBoss(boss, dt, hero, drops, burn) {
     const dx = (hero.x - boss.x) * a.dir
     if (t >= 0 && t < a.crossing && !a.hit && Math.abs(hero.y - a.row) < a.halfWidth + hero.radius &&
         dx > -35 - hero.radius && dx < 92 + hero.radius) {
-      a.hit = burn(1.45)
+      a.hit = burn(a.kind)
     }
   } else if (a.kind === 'bucket' && t >= 0 && !a.hit) {
     a.hit = true
     sfx('steam')
-    if (Math.hypot(hero.x - a.x, hero.y - a.y) < a.radius + hero.radius) burn(1.2)
+    if (Math.hypot(hero.x - a.x, hero.y - a.y) < a.radius + hero.radius) burn(a.kind)
   } else if (a.kind === 'steam') {
     a.front = 178 + Math.max(0, t) * 400
     a.safe = Math.abs(hero.x - a.gap) <= a.halfGap - hero.radius
-    if (!a.hit && !a.safe && Math.abs(hero.y - a.front) < hero.radius + 14) a.hit = burn(0.9)
+    if (!a.hit && !a.safe && Math.abs(hero.y - a.front) < hero.radius + 14) a.hit = burn(a.kind)
   }
 }

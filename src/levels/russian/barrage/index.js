@@ -8,6 +8,8 @@ export const pixelSize = 1
 const dashDuration = 0.22
 const dashLength = 168
 const radius = 13
+// При выстреле раз в 0,36 с и фоновом нагреве деда 0,07/с полка занимает около 44 с.
+const heat = { shot: 0.25, drop: 1.5, bucket: 2, steam: 1.4, rush: 2.4 }
 
 function direction(key) {
   return {
@@ -76,7 +78,7 @@ export function createPhase({ hat } = {}) {
     for (const effect of state.impacts) effect.age += dt
     state.impacts = state.impacts.filter(effect => effect.age < 0.55)
     const action = move(hero, dt, input, boss.attack)
-    const burn = amount => strike(hit, 'player', amount)
+    const burn = attack => strike(hit, 'player', heat[attack])
     updateBoss(boss, dt, hero, state.drops, burn)
     state.shot -= dt
     if (state.shot <= 0) {
@@ -90,7 +92,7 @@ export function createPhase({ hat } = {}) {
         const dx = boss.x - drop.x, dy = boss.y - boss.lift - 80 - drop.y
         const distance = Math.hypot(dx, dy)
         if (distance <= 22 + 680 * dt) {
-          strike(hit, 'boss', 0.23)
+          strike(hit, 'boss', heat.shot)
           return false
         }
         drop.vx = 680 * dx / distance
@@ -98,7 +100,7 @@ export function createPhase({ hat } = {}) {
       }
       drop.x += drop.vx * dt
       drop.y += drop.vy * dt
-      if (drop.hot && Math.hypot(hero.x - drop.x, hero.y - drop.y) < radius + 10 && burn(0.95)) return false
+      if (drop.hot && Math.hypot(hero.x - drop.x, hero.y - drop.y) < radius + 10 && burn('drop')) return false
       return drop.x > -10 && drop.x < 970 && drop.y > 0 && drop.y < 490
     })
     return action
