@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createPhase } from './index.js'
+import { createBoss, updateBoss } from './boss.js'
 
-// Пережидаем пять вееров и сравниваем уклонения от первой завесы.
+// Пережидаем вееры и броски вёдер и сравниваем уклонения от первой завесы.
 function play(fps, start, dodge) {
   const phase = createPhase()
   const burns = []
@@ -83,14 +84,80 @@ test('один короткий рывок в просвет спасает, р�
   }
 })
 
-test('после завесы дед снова бросает вееры, обе атаки сохраняют свой урон', () => {
+function record(fps, direction = () => null) {
   const phase = createPhase()
-  const hits = []
-  for (let i = 0; i < 18 * 60; i++) {
-    frame(phase, 60, [], (target, amount) => {
-      if (target === 'boss') assert.equal(amount, 0.23)
-      else hits.push(amount)
+  const burns = []
+  let shots = 0
+  for (let i = 0; i < 24 * fps; i++) {
+    const t = i / fps
+    phase.update(1 / fps, { down: key => key === direction(t), pressed: () => false }, (target, amount) => {
+      if (target === 'boss') {
+        assert.equal(amount, 0.23)
+        shots++
+      } else burns.push({ t, amount })
     })
   }
-  assert.deepEqual(hits, [...Array(5).fill(0.95), 0.9, ...Array(5).fill(0.95), 0.9])
+  return { burns, shots }
+}
+
+test('ведро падает в отмеченную точку, повторный бросок снова целится в игрока', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const buckets = result => result.burns.filter(h => h.t >= 3.3 && h.t < 6.8)
+    const still = buckets(record(fps))
+    assert.equal(still.length, 2)
+    assert.ok(Math.abs(still[0].t - 4.25) < 0.06)
+    assert.ok(Math.abs(still[1].t - 5.85) < 0.06)
+    const step = buckets(record(fps, t => t >= 3.55 && t < 4.05 ? 'KeyD' : null))
+    assert.deepEqual(step, still.slice(1))
+  }
+})
+
+test('на поперечный налёт можно ответить шагом вверх или вниз, стоящего задевает один раз', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const rush = result => result.burns.filter(h => h.t >= 8.95 && h.t < 11.6)
+    const idle = rush(record(fps))
+    assert.equal(idle.length, 1)
+    assert.ok(idle[0].t > 10.1 && idle[0].t < 10.9)
+    for (const [start, escape] of [['KeyW', 'KeyS'], ['KeyS', 'ArrowUp']]) {
+      const result = record(fps, t => t < 1 ? start : t >= 9.3 && t < 9.8 ? escape : null)
+      assert.deepEqual(rush(result), [])
+    }
+  }
+})
+
+test('автострельба догоняет деда с обоих краёв даже после его налёта', () => {
+  for (const key of ['KeyA', 'KeyD']) {
+    const { shots, burns } = record(60, () => key)
+    assert.ok(shots >= 63 && shots <= 67)
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 0.95), 'повторный веер')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 0.9), 'повторная завеса')
+  }
+})
+
+test('дед меняет фланги, выпускает веер из точки замаха и сам пересекает полок', () => {
+  const boss = createBoss()
+  const hero = { x: 480, y: 380, radius: 13, dashLength: 168 }
+  const drops = [], throws = [], sweeps = []
+  for (let i = 0; i < 24 * 60; i++) {
+    const count = drops.length
+    const { x, y } = boss
+    updateBoss(boss, 1 / 60, hero, drops, () => true)
+    assert.ok(Math.hypot(boss.x - x, boss.y - y) < 30, 'без телепортации')
+    const a = boss.attack
+    if (drops.length > count) {
+      throws.push(boss.x)
+      assert.equal(a.kind, 'fan')
+      assert.equal(drops[count].x, a.x)
+      assert.equal(drops[count].y, a.y)
+      assert.equal(Math.sign(a.x - boss.x), Math.sign(hero.x - boss.x))
+    }
+    if (a?.kind === 'rush' && a.age >= a.warning && a.age < a.warning + a.crossing) {
+      if (sweeps.at(-1)?.attack !== a) sweeps.push({ attack: a, start: boss.x })
+      sweeps.at(-1).end = boss.x
+    }
+  }
+  assert.ok(throws[0] < hero.x && throws[1] > hero.x)
+  assert.equal(sweeps.length, 2)
+  assert.ok(sweeps[0].end - sweeps[0].start > 600)
+  assert.ok(sweeps[1].start - sweeps[1].end > 600)
 })

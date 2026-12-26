@@ -72,26 +72,26 @@ function drawBench(c, arena, time) {
   c.stroke(arena)
 }
 
-function steamCue(c, { gap, safe, age, warning }, hero) {
-  const left = hero.x > gap
-  const x = snap(gap), y = hero.y > 320 ? 251 : 379
+function dodgeCue(c, x, y, { age, warning }, safe, key, label) {
+  c.save()
   c.fillStyle = ink
   c.fillRect(x - 64, y - 24, 128, 45)
   if (safe) {
     caption(c, 'СТОЙ!', x, y + 1, mint, 16)
   } else {
-    caption(c, left ? 'ВЛЕВО' : 'ВПРАВО', x + 15, y, '#fff5d0')
+    caption(c, label, x + 15, y, '#fff5d0')
     c.fillStyle = gold
     c.fillRect(x - 58, y - 20, 24, 24)
     c.fillStyle = ink
     c.textAlign = 'center'
     c.font = '16px "Press Start 2P", monospace'
-    c.fillText(left ? 'A' : 'D', x - 46, y)
+    c.fillText(key, x - 46, y)
   }
   c.fillStyle = '#653047'
   c.fillRect(x - 58, y + 9, 116, 6)
   c.fillStyle = safe ? mint : gold
   c.fillRect(x - 58, y + 9, snap(116 * (1 - age / warning)), 6)
+  c.restore()
 }
 
 function drawSteam(ctx, arena, steam, hero) {
@@ -143,7 +143,11 @@ function drawSteam(ctx, arena, steam, hero) {
       }
     }
   }
-  if (charging) steamCue(ctx, steam, hero)
+  if (charging) {
+    const left = hero.x > gap
+    dodgeCue(ctx, snap(gap), hero.y > 320 ? 251 : 379, steam, steam.safe,
+      left ? 'A' : 'D', left ? 'ВЛЕВО' : 'ВПРАВО')
+  }
   ctx.restore()
 }
 
@@ -167,16 +171,163 @@ function drawFan(c, { x, y, angles }, charge) {
   c.restore()
 }
 
-function drawBoss(c, { dir, time, charge, swing, impacts }) {
+function bucketFlight({ x, y, age, warning, release }, boss) {
+  if (age < release || age >= warning) return null
+  const t = (age - release) / (warning - release)
+  const fromX = boss.x + boss.dir * 72
+  const ground = boss.y + (y - boss.y) * t
+  const lift = (100 + 360 * t) * (1 - t)
+  return { x: snap(fromX + (x - fromX) * t), y: snap(ground - lift), ground, t }
+}
+
+function bucketTarget(c, arena, { x, y, age, warning, radius }, flight) {
+  const p = age / warning
+  c.save()
+  c.clip(arena)
+  c.translate(snap(x), snap(y))
+  c.beginPath()
+  c.arc(0, 0, radius, 0, Math.PI * 2)
+  if (p < 1) {
+    c.fillStyle = '#ff452955'
+    c.fill()
+    c.strokeStyle = '#ff542e'
+    c.lineWidth = 6
+    c.stroke()
+    c.strokeStyle = '#fff4af'
+    c.setLineDash([12, 12])
+    c.lineDashOffset = -snap(age * 48)
+    c.lineWidth = 3
+    c.stroke()
+    c.setLineDash([])
+    c.beginPath()
+    c.arc(0, 0, radius * (1 - p), 0, Math.PI * 2)
+    c.strokeStyle = gold
+    c.stroke()
+    c.fillStyle = gold
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2)
+      const r = radius + 8 - snap(p * 14)
+      for (let j = 0; j < 3; j++) c.fillRect(r + j * 4, -2 - j * 4, 4, 4 + j * 8)
+    }
+  } else {
+    c.fillStyle = '#ff682f80'
+    c.fill()
+  }
+  c.restore()
+  if (flight) {
+    c.fillStyle = '#160e1da0'
+    c.beginPath()
+    c.ellipse(flight.x, flight.ground, 14 + 10 * flight.t, 5, 0, 0, 2 * Math.PI)
+    c.fill()
+  }
+}
+
+function drawBucket(c, a, boss, flight) {
+  const { x, y, age, warning, radius } = a
+  if (age < warning) {
+    // Уводим надпись от дуги полёта, чтобы ведро не заслонило её перед ударом.
+    const side = x < 166 ? 1 : x > 794 ? -1 : boss.dir
+    caption(c, 'ВЕДРО!', snap(x + side * 110), snap(y + (y < 318 ? 80 : -82)), gold)
+    if (!flight) return
+    const { x: bx, y: by, t } = flight
+    for (let i = 0; i < 6; i++) {
+      const dt = (age * 6 + i / 6) % 1
+      c.fillStyle = i % 2 ? '#ff913e' : '#ffe78d'
+      c.fillRect(bx - boss.dir * snap(8 + i * 7), by - snap(dt * 40), 6, 6)
+    }
+    drawProp(c, 'bucket', bx, by, boss.dir * (-0.3 + 3.6 * t))
+    return
+  }
+  const p = Math.min(1, (age - warning) / a.active)
+  c.save()
+  c.translate(x, y)
+  c.globalAlpha = 1 - p * p
+  c.strokeStyle = '#ffdb80'
+  c.lineWidth = 9 - 6 * p
+  c.beginPath()
+  c.arc(0, 0, radius * (1 - (1 - p) ** 3), 0, 2 * Math.PI)
+  c.stroke()
+  for (let i = 0; i < 26; i++) {
+    const angle = i * 2.4
+    const r = (radius + i * 5 % 28) * p
+    const dx = snap(Math.cos(angle) * r)
+    const dy = snap(Math.sin(angle) * r * 0.64 - (i * 13 % 76) * p * (1 - p) * 4)
+    c.fillStyle = ['#ff7829', gold, '#fff3cd'][i % 3]
+    c.fillRect(dx - 4, dy, 8, 8 + (i % 3) * 4)
+  }
+  c.restore()
+}
+
+function rushLane(c, arena, boss, hero) {
+  const a = boss.attack
+  const { row, dir, halfWidth, warning, age, crossing } = a
+  if (age >= warning + crossing) return
+  const charging = age < warning
+  c.save()
+  c.clip(arena)
+  c.translate(boss.x, snap(row))
+  c.scale(dir, 1)
+  const left = charging ? -960 : -36
+  c.fillStyle = '#ff442b5c'
+  c.fillRect(left, -halfWidth, 1920, halfWidth * 2)
+  c.fillStyle = gold
+  for (const sign of [-1, 1]) {
+    const y = sign * halfWidth
+    for (let x = left; x < 960; x += 32) c.fillRect(x, y - 2, 20, 4)
+  }
+  for (let x = left + snap(age * 120 % 84); x < 960; x += 84) {
+    for (let i = -3; i <= 3; i++) c.fillRect(x - Math.abs(i) * 4, i * 4, 8, 4)
+  }
+  c.restore()
+  if (charging) {
+    const up = row > 320
+    const clear = Math.abs(hero.y - row) >= halfWidth + hero.radius
+    dodgeCue(c, 480, 128, a, clear, up ? 'W' : 'S', up ? 'ВВЕРХ' : 'ВНИЗ')
+    return
+  }
+  c.save()
+  c.translate(boss.x, row)
+  c.scale(dir, 1)
+  for (let i = 0; i < 13; i++) {
+    const t = (age * 6 + i * 0.31) % 1
+    c.fillStyle = i % 2 ? '#ffce6aa0' : '#fff3cdd6'
+    c.fillRect(-snap(t * 126 + 40), i * 9 - 84, snap(52 * t + 5), 3)
+  }
+  c.lineWidth = 6
+  c.strokeStyle = '#adf26a'
+  c.beginPath()
+  c.arc(42, -22, 86, -1.32, 0.55)
+  c.stroke()
+  for (let i = 0; i < 12; i++) {
+    c.fillStyle = i % 2 ? '#64aa42' : '#b5eb5e'
+    c.fillRect(-snap((age * 600 + i * 13) % 152), 31 - i * 17 % 42, 9, 5)
+  }
+  c.restore()
+}
+
+function drawBoss(c, { boss, time, impacts }) {
+  const { dir, charge, swing, walk, attack, x, y, lift } = boss
+  const broom = attack?.kind === 'rush'
+  const bucket = attack?.kind === 'bucket'
   const pulse = impacts.some(e => e.kind === 'light' && e.age < 0.09)
   c.save()
-  c.translate(480, 211)
+  if (lift > 0) {
+    c.fillStyle = '#160e1dbb'
+    c.beginPath()
+    c.ellipse(x, y, 48 - 0.26 * lift, 7, 0, 0, Math.PI * 2)
+    c.fill()
+  }
+  c.translate(snap(x), snap(y - lift))
   c.scale(dir * 1.12, pulse ? 1.06 : 1.12)
-  c.rotate(swing * 0.09 - charge * 0.06)
-  drawBather(c, 0, 0, { time, boss: true, broom: false })
+  c.rotate(swing * 0.09 + walk * (broom ? 0.22 : 0.1) - charge * 0.08)
+  drawBather(c, 0, 0, { time, boss: true, broom, swing, walk })
   c.translate(39, -52)
-  c.rotate(-0.88 - charge * 0.48 + swing * 0.92 + Math.sin(time * 4) * 0.05)
-  drawProp(c, 'ladle', 37, 0)
+  if (bucket) {
+    if (!attack.released) drawProp(c, 'bucket', 22, -18 - charge * 27, -0.3 * charge)
+  } else if (!broom) {
+    c.rotate(-0.88 - charge * 0.48 + swing * 0.92 + Math.sin(time * 4) * 0.05)
+    drawProp(c, 'ladle', 37, 0)
+  } else c.rotate(-1.25)
   if (charge) {
     for (let i = 0; i < 9; i++) {
       const angle = time * 3 + i * 0.7
@@ -189,10 +340,10 @@ function drawBoss(c, { dir, time, charge, swing, impacts }) {
   c.restore()
 }
 
-function drawHero(c, { hero, time, hat, shot }) {
+function drawHero(c, { hero, boss, time, hat, shot }) {
   const { x, y, walk, hurt, dash, dir, cooldown, radius } = hero
   const scale = 0.52 + (y - 232) / 800
-  const flip = x > 480
+  const flip = x > boss.x
   const options = { time, hat, walk, scale, flip, broom: false }
   c.save()
   c.translate(snap(x), snap(y))
@@ -244,7 +395,7 @@ function drawDrop(c, drop) {
   c.save()
   c.translate(snap(x), snap(y))
   if (!hot) c.scale(0.65, 0.65)
-  const speed = hot ? 210 : 680
+  const speed = Math.hypot(vx, vy)
   for (let i = 3; i > 0; i--) {
     const s = 9 - i * 2
     c.fillStyle = color + (i === 3 ? '6b' : 'bd')
@@ -277,19 +428,26 @@ function impact(c, effect) {
   c.restore()
   if (age >= 0.34) return
   const label = '+' + amount.toFixed(2).replace('.', ',') + '%'
-  const dx = hurt ? (x > 480 ? -64 : 64) : -dir * 108
-  caption(c, label, snap(x + dx), snap(y - (hurt ? 46 : 0) - 78 * age), hurt ? '#ff9757' : mint, 12)
+  let dx = hurt ? (x > 480 ? -64 : 64) : -dir * 108
+  if (!hurt && y < 200 && (x + dx < 304 || x + dx > 600)) dx = x < 480 ? 158 : -158
+  const labelX = Math.max(48, Math.min(912, x + dx))
+  caption(c, label, snap(labelX), snap(y - (hurt ? 46 : 0) - 78 * age), hurt ? '#ff9757' : mint, 12)
 }
 
 export function drawBarrage(c, state) {
-  const { time, drops, fan, steam, charge, impacts } = state
+  const { time, drops, boss, impacts } = state
+  const { attack, charge } = boss
+  const flight = attack?.kind === 'bucket' && bucketFlight(attack, boss)
   const arena = new Path2D('M178 178H782L950 458H10Z')
   drawBench(c, arena, time)
   drawAtmosphere(c, state)
-  if (steam) drawSteam(c, arena, steam, state.hero)
-  if (fan) drawFan(c, fan, charge)
+  if (attack?.kind === 'steam') drawSteam(c, arena, attack, state.hero)
+  if (attack?.kind === 'fan' && !attack.released) drawFan(c, attack, charge)
+  if (attack?.kind === 'bucket') bucketTarget(c, arena, attack, flight)
+  if (attack?.kind === 'rush') rushLane(c, arena, boss, state.hero)
   drawBoss(c, state)
   drawHero(c, state)
+  if (attack?.kind === 'bucket') drawBucket(c, attack, boss, flight)
   for (const effect of impacts) impact(c, effect)
   for (const drop of drops) drawDrop(c, drop)
 }
