@@ -21,6 +21,92 @@ function caption(c, text, x, y, color, size = 15) {
   c.restore()
 }
 
+// Подсказка про прыжок появляется в момент, когда он спасёт от попадания.
+function dodge({ hero, boss, attack, prop }) {
+  if (hero.h || hero.dash > 0) return
+  const corner = hero.x < 180 || hero.x > 780
+  if (prop?.kind === 'coal') {
+    const dx = (hero.x - prop.x) * prop.dir
+    if (dx < -49) return
+    const eta = Math.max(0, prop.warning - prop.age) + dx / 690
+    if (eta > .54) return ['', prop.dir > 0 ? 'УГОЛЬ СЛЕВА!' : 'УГОЛЬ СПРАВА!']
+    return ['W', 'ПЕРЕПРЫГНИ УГОЛЬ']
+  }
+  if (prop?.kind === 'bucket') {
+    if (Math.abs(hero.x - prop.x) >= 74) return
+    return prop.age < prop.warning - .12 ? ['', 'ПАДАЕТ ВЕДРО!'] : ['W', 'ПРЫГАЙ!']
+  }
+  if (attack?.kind === 'slam' && Math.abs(hero.x - attack.target) < 114) {
+    if (attack.until > .54) return ['', 'УДАР СВЕРХУ!']
+    return ['W', corner ? 'В ЦЕНТР!' : 'ПРЫГАЙ!']
+  }
+  if (corner) return ['W', 'ПРЫЖОК В ЦЕНТР']
+  if (!attack || (hero.x - boss.x) * boss.dir < 0) return
+  const right = hero.x < boss.x
+  if (attack.kind === 'rush') {
+    if (Math.abs(hero.x - boss.x) > 205) return [right ? '2×A' : '2×D', 'РЫВОК НАЗАД']
+    return [right ? '2×D' : '2×A', 'РЫВОК СКВОЗЬ ДЕДА']
+  }
+  if (attack.kind === 'slam') return
+  const canCross = Math.abs(hero.x - boss.x) < 175 && (right ? boss.x < 815 : boss.x > 145)
+  return ['W', canCross ? 'ПРЫЖОК ЧЕРЕЗ ДЕДА' : 'ПРЫГАЙ!']
+}
+
+function cue(c, f) {
+  const tip = dodge(f)
+  if (!tip) return
+  const [key, text] = tip
+  // Освобождаем место в верхней части экрана для ведра и прыжка деда.
+  const overhead = f.prop?.kind === 'bucket' ? f.prop.x : f.attack?.kind === 'slam' ? f.attack.target : null
+  const center = overhead > 290 && overhead < 670 ? (overhead < 480 ? 611 : 353) : 480
+  const width = key.length * 18 + 16
+  const x = center - (width + text.length * 16) / 2
+  if (key) {
+    c.fillStyle = '#241425'
+    c.fillRect(x - 4, 71, width + 8, 42)
+    c.fillStyle = '#b3632d'
+    c.fillRect(x, 75, width, 34)
+    c.fillStyle = gold
+    c.fillRect(x, 75, width, 29)
+    c.fillStyle = '#241425'
+    c.font = '16px "Press Start 2P", monospace'
+    c.textAlign = 'center'
+    c.fillText(key, x + width / 2, 98)
+  }
+  caption(c, text, key ? center + 8 + width / 2 : center, 99, key ? '#fff5d0' : gold, 16)
+}
+
+function chargeGauge(c, charge, time) {
+  const full = charge >= 1
+  caption(c, full ? 'ОТПУСТИ S!' : 'КОВШ ' + Math.floor(charge * 100) + '%', 830, 87, full ? mint : gold, 16)
+  c.fillStyle = '#221020'
+  c.fillRect(745, 93, 170, 24)
+  for (let i = 0; i < 10; i++) {
+    const x = 751 + i * 16
+    const w = Math.ceil(14 * inRange(charge * 10 - i, 0, 1))
+    c.fillStyle = '#553146'
+    c.fillRect(x, 99, 14, 12)
+    c.fillStyle = full ? mint : i < 6 ? gold : '#ff8448'
+    c.fillRect(x, 99, w, 12)
+    c.fillStyle = full && Math.floor(time * 12) % 10 === i ? '#fff' : '#fffbc66b'
+    c.fillRect(x, 99, w, full ? 7 : 4)
+  }
+}
+
+function heatPopup(c, { x, y, dir, amount, age, crit, kind }, view) {
+  if (!amount) return
+  const t = age / .55
+  const size = (crit ? 23 : 17) + Math.round(5 * Math.max(0, 1 - t * 4))
+  const label = '+' + Number(amount.toFixed(2)).toString().replace('.', ',') + '%'
+  const cx = x * view.zoom + view.dx + dir * (53 + t * 43)
+  const cy = Math.max(crit ? 178 : 148, y * view.zoom + view.dy - 126 - 58 * t * (2 - t))
+  c.save()
+  c.globalAlpha = Math.min(1, (1 - t) * 5)
+  if (crit) caption(c, 'КРИТ!', cx, cy - size - 6, '#ff9352', 16)
+  caption(c, label, cx, cy, kind === 'hurt' ? '#ff9053' : crit ? '#ffe758' : mint, size)
+  c.restore()
+}
+
 // Камера слегка наезжает при сближении. Оба бойца остаются в кадре.
 function camera(c, f) {
   const near = Math.max(0, 1 - Math.abs(f.hero.x - f.boss.x) / 550)
@@ -36,6 +122,7 @@ function camera(c, f) {
   c.scale(zoom, zoom)
   // Двигаем уже нарисованный фон вместе с камерой.
   c.drawImage(c.canvas, 0, 0, 960, 480)
+  return { zoom, dx, dy }
 }
 
 function warning(c, x, half, progress) {
@@ -51,12 +138,10 @@ function hazard(c, p, time) {
   const t = p.age - p.warning
   if (p.kind === 'bucket') {
     warning(c, p.x, 74, Math.min(1, p.age / (p.warning + .46)))
-    caption(c, 'В СТОРОНУ!', inRange(p.x, 157, 803), 178, gold)
     c.fillStyle = '#ffb55b60'
     for (let i = 0; i < 16; i++) c.fillRect(p.x - 2, 90 + i * 20 + (time*125)%20, 4, 9)
     drawProp(c, p.kind, p.x, p.y, Math.sin(time * 17) * .27 + (t > 0 ? t * 9 : 0))
   } else {
-    if (t < 0) caption(c, p.dir > 0 ? 'УГОЛЬ →' : '← УГОЛЬ', p.dir > 0 ? 170 : 790, 322, gold)
     const x = t < 0 ? (p.dir > 0 ? 69 : 891) : p.x
     c.fillStyle = '#ff8b3c'
     for (let i = 0; i < 12; i++) c.fillRect(x - p.dir * (i * 5), p.y + 7 * Math.sin(time*30 + i), 8, 5)
@@ -81,8 +166,9 @@ function trail(c, body, kind, color) {
   c.restore()
 }
 
-function fighter(c, actor, boss, time, hat, heavy) {
+function fighter(c, actor, boss, time, hat, action) {
   const { x, h, dir, swing, hurt } = actor
+  const heavy = action?.kind === 'heavy'
   const walk = boss ? actor.walk : Math.min(1, Math.abs(actor.vx) / 330)
   const dash = actor.dash > 0
   const scale = boss ? 1.32 : 1.1
@@ -111,6 +197,15 @@ function fighter(c, actor, boss, time, hat, heavy) {
     c.translate(40, -56)
     c.rotate(-1.18 + swing * 1.25)
     drawProp(c, 'ladle', 37, 0)
+    if (action.charging) {
+      c.fillStyle = action.charge >= 1 ? mint : gold
+      for (let i = 0; i < 8; i++) {
+        const angle = i * Math.PI / 4 + time * 2
+        const radius = 45 - 25 * ((time * 2 + i * .37) % 1)
+        const size = 2 + Math.floor(action.charge * 5)
+        c.fillRect(60 + Math.cos(angle) * radius, Math.sin(angle) * radius, size, size)
+      }
+    }
   }
   c.restore()
 }
@@ -118,7 +213,7 @@ function fighter(c, actor, boss, time, hat, heavy) {
 export function drawDuel(ctx, f, hat) {
   const { hero, boss, action, attack, time } = f
   ctx.save()
-  camera(ctx, f)
+  const view = camera(ctx, f)
   ctx.fillStyle = '#ff784544'
   ctx.fillRect(0, 396, 186, 24)
   if (hero.x < 186 && !hero.h) caption(ctx, 'ЖАР!', hero.x, 245, '#ff8040')
@@ -140,17 +235,19 @@ export function drawDuel(ctx, f, hat) {
   trail(ctx, boss, 'light', '#ff8042')
   fighter(ctx, boss, true, time)
   trail(ctx, hero, action?.kind, mint)
-  fighter(ctx, hero, false, time, hat, action?.kind === 'heavy')
+  fighter(ctx, hero, false, time, hat, action)
   if (f.prop) hazard(ctx, f.prop, time)
   for (const event of f.fx) drawImpact(ctx, event)
   ctx.restore()
+  for (const event of f.fx) heatPopup(ctx, event, view)
   const last = f.fx.at(-1)
-  if (attack) {
-    const label = { sweep: 'ПРЫГАЙ!', slam: 'ОТОЙДИ!', rush: 'РЫВОК!', swat: 'ЗАМАХ!' }[attack.kind]
-    caption(ctx, label, 480, 103, attack.until < .2 ? '#ff8a5c' : gold, 20)
-  } else if (last?.kind === 'parry') caption(ctx, 'ОТБИТО!', 480, 103, mint, 22)
+  ctx.save()
+  if (!attack && last?.kind === 'parry') caption(ctx, 'ОТБИТО!', 480, 103, mint, 22)
+  else cue(ctx, f)
+  if (action?.charging) chargeGauge(ctx, action.charge, time)
   if (f.combo > 1) {
     const size = 17 + Math.round(6 * Math.max(0, f.streak - .81) / .37)
     caption(ctx, '×' + f.combo + ' СЕРИЯ', 136, 103, f.combo >= 5 ? gold : mint, size)
   }
+  ctx.restore()
 }

@@ -2,7 +2,7 @@ import { createDuel } from './fight.js'
 import { drawDuel } from './render.js'
 
 export const title = 'Дуэль на вениках'
-export const hint = 'A/D бег · 2× рывок · W прыжок · Пробел веник · S ковш'
+export const hint = 'A/D бег · 2×A/D рывок · W прыжок · Пробел веник · Зажми S и отпусти — ковш'
 export const pixelSize = 1
 
 export function createPhase({ hat, random } = {}) {

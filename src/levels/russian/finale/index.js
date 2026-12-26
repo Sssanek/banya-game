@@ -40,13 +40,13 @@ export function createPhase({ hat } = {}) {
     if (attack <= 0) {
       attack += cycle
       counter = left !== (x < 480)
-      if (!counter) hit('player', 0.9)
+      if (!counter) hit('player', 2.5)
     }
     if (attack <= 1.25) counter = false
     if (counter && input.pressed('Space')) {
       counter = false
       strike = 0.28
-      hit('boss', 0.76)
+      hit('boss', 1.5)
     }
   }
 

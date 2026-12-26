@@ -39,12 +39,12 @@ export function createPhase({ hat } = {}) {
       drop.x += drop.vx * dt
       drop.y += drop.vy * dt
       if (!drop.hot && drop.y <= 105) {
-        hit('boss', 0.11)
+        hit('boss', 0.23)
         impact = 0.14
         return false
       }
       if (drop.hot && hurt <= 0 && Math.hypot(x - drop.x, y - drop.y) < 23) {
-        hit('player', 0.5)
+        hit('player', 0.95)
         hurt = 0.35
         return false
       }

@@ -87,3 +87,69 @@ test('После приземления в углу бойцы не застре
   assert.ok(state.hero.x - state.boss.x > 75)
   assert.ok(state.hero.x < 960)
 })
+
+test('Веник даёт разный жар, крит удваивает его, а цифра совпадает с попаданием', () => {
+  function swing(chance, spread) {
+    const values = [.5, chance, spread]
+    const { state, update } = createDuel(() => values.shift() ?? .5)
+    state.hero.x = state.boss.x - 130
+    const input = { down: key => key === 'Space', pressed: () => false }
+    const hits = []
+    for (let i = 0; i < 10; i++) update(1 / 60, input, (target, amount) => hits.push(amount))
+    assert.deepEqual(hits, [state.fx[0].amount])
+    assert.equal(state.fx[0].crit, chance < .1)
+    return hits[0]
+  }
+  assert.ok(swing(.5, .8) > swing(.5, .2))
+  assert.equal(swing(.01, .5), 2 * swing(.5, .5))
+})
+
+for (const key of ['KeyS', 'ArrowDown']) {
+  test(`${key} заряжает ковш до отпускания и усиливает ровно один удар`, () => {
+    function strike(frames) {
+      const { state, hits, bossHeat, frame, until } = duel()
+      state.hero.x = state.boss.x - 130
+      for (let i = 1; i <= frames; i++) {
+        frame(key)
+        assert.equal(state.action?.kind, 'heavy')
+        assert.equal(state.action.charging, true)
+        if (i === 25) assert.ok(state.action.charge > 0 && state.action.charge < 1)
+        // 0,85 с при 60 FPS плюс один кадр на начало замаха.
+        if (i >= 52) assert.equal(state.action.charge, 1)
+      }
+      assert.deepEqual(hits, [])
+      frame()
+      until(() => !state.action)
+      assert.equal(bossHeat.length, 1)
+      return bossHeat[0]
+    }
+    assert.ok(strike(66) > strike(1))
+  })
+}
+
+for (const [side, edge, direction, key] of [
+  ['левого', 48, 1, 'KeyD'],
+  ['правого', 912, -1, 'KeyA'],
+]) {
+  for (const jump of [true, false]) {
+    test(`${jump ? 'Прыжок без направления' : 'Двойное нажатие'} выводит из ${side} угла за спину деда`, () => {
+      for (const fps of [30, 60, 120]) {
+        const { state: { hero, boss }, frame, until } = duel(fps)
+        hero.x = edge
+        boss.x = edge + direction * 89
+        if (jump) {
+          frame('KeyW')
+          assert.ok(hero.h > 0)
+          until(() => hero.h === 0)
+        } else {
+          frame(key)
+          frame()
+          frame(key)
+          assert.ok(hero.dash > 0)
+          until(() => hero.dash <= 0)
+        }
+        assert.ok((hero.x - boss.x) * direction > 0, `Герой остался в углу при ${fps} FPS`)
+      }
+    })
+  }
+}
