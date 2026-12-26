@@ -189,6 +189,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   find('#leave').onclick = () => { stop(); leave() }
   find('#pause').onclick = () => pause(!paused)
   loadPhase(practice)
+  return stop
 }
 
 function interlude(ctx, phase, hat, remaining, time) {

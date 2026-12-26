@@ -9,7 +9,7 @@ const image = id => `<span class="item-art">${icon(id)}</span>`
 const discount = h => `−${Math.round(h.protection * 100)}% к нагреву со временем`
 const balance = n => `<span class="wallet" aria-label="Венички: ${n}">${image('birch')}${n}</span>`
 
-export function showLobby(root, { levels, profile, save, start }) {
+export function showLobby(root, { levels, profile, save, start, train }) {
   let index = 0
   let animation
   function render() {
@@ -34,6 +34,7 @@ export function showLobby(root, { levels, profile, save, start }) {
         </nav>
       </section>
       <div class="key-help">↑ ↓ Выбор　 Enter Начать</div>
+      ${train ? '<div class="practice-links">Тренировка ' + [1, 2, 3].map(n => '<button data-train="' + n + '">' + n + '</button>').join('') + '</div>' : ''}
       <dialog class="store" aria-labelledby="panel-title"></dialog>`
 
     const ctx = root.querySelector('.room').getContext('2d')
@@ -48,6 +49,9 @@ export function showLobby(root, { levels, profile, save, start }) {
     paint(performance.now())
     const menu = [...root.querySelectorAll('nav button')]
     menu[0].focus()
+    for (const btn of root.querySelectorAll('[data-train]')) {
+      btn.onclick = () => train(level, Number(btn.dataset.train))
+    }
     for (const button of menu) {
       button.onmouseenter = () => button.focus()
       button.onfocus = () => sfx('move')
@@ -141,4 +145,8 @@ export function showLobby(root, { levels, profile, save, start }) {
     }
   }
   render()
+  return () => {
+    cancelAnimationFrame(animation)
+    root.onkeydown = null
+  }
 }

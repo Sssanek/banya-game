@@ -68,3 +68,5 @@
 #panel-title { font: 16px var(--pixel) }
 .volume { display:flex; gap:16px; align-items:center; margin-top:24px }
 .volume input { flex:1; accent-color:var(--gold) }
+.practice-links { position:absolute; bottom:3%; right:3%; font:1.1cqw var(--pixel); text-shadow:0 2px #140d19 }
+.practice-links button { background:#211326; color:#ffdd8b; font:1.3cqw var(--pixel); padding:.8cqw; margin-left:.5cqw }

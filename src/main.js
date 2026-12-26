@@ -11,7 +11,8 @@ const root = document.querySelector('#app')
 const saveKey = 'banya.profile.v1'
 const params = new URLSearchParams(location.search)
 const phase = Number(params.get('phase'))
-const practice = import.meta.env.DEV && [1, 2, 3].includes(phase)
+let currentLevel = levels.find(level => level.id === params.get('level')) ?? levels[0]
+let stopScene
 
 function loadProfile() {
   try {
@@ -21,48 +22,63 @@ function loadProfile() {
   return createProfile()
 }
 
-const profile = practice ? createProfile() : loadProfile()
+const profile = loadProfile()
 setVolume(profile.volume ?? 0.5)
 function save() {
-  if (practice) return
   try { localStorage.setItem(saveKey, JSON.stringify(profile)) }
   catch { console.warn('Прогресс сохранён только до закрытия страницы') }
 }
 
 function lobby() {
-  if (practice) return location.assign(location.pathname)
-  showLobby(root, { levels, profile, save, start })
+  stopScene?.()
+  if (import.meta.env.DEV && location.search.includes('phase=')) history.replaceState(null, '', location.pathname)
+  stopScene = showLobby(root, { levels, profile, save, start, train: import.meta.env.DEV ? train : null })
 }
 
-function start(level, startPhase = 1) {
+function train(level, number) {
+  if (!level?.phases[number - 1]) return
+  history.replaceState(null, '', '?' + new URLSearchParams({ level: level.id, phase: number }))
+  start(level, number, true)
+}
+
+function start(level, startPhase = 1, practice = false) {
+  stopScene?.()
+  currentLevel = level
+  const player = practice ? createProfile() : profile
   const gear = {
-    hat: profile.hat,
-    protection: hats.find(h => h.id === profile.hat)?.protection ?? 0,
-    items: items.map(item => ({ ...item, count: () => profile.stock[item.id] })),
+    hat: player.hat,
+    protection: hats.find(h => h.id === player.hat)?.protection ?? 0,
+    items: items.map(item => ({ ...item, count: () => player.stock[item.id] })),
     use(id) {
-      const event = useItem(profile, id)
-      if (event) save()
+      const event = useItem(player, id)
+      if (event && !practice) save()
       return event
     },
   }
-  runBattle(root, {
-    level, gear, practice, phase: practice ? phase : startPhase,
+  stopScene = runBattle(root, {
+    level, gear, practice, phase: startPhase,
     retryPhase: profile.retryPhase,
     leave: lobby,
     finish(result) {
-      const coins = practice ? 0 : reward(profile, result)
+      if (practice) return 0
+      const coins = reward(profile, result)
       save()
       return coins
     },
     restart(nextPhase) {
-      if (practice) return location.reload()
-      start(level, nextPhase)
+      start(level, practice ? startPhase : nextPhase, practice)
     },
   })
 }
 
-if (practice) {
-  const level = levels.find(l => l.id === (params.get('level') ?? levels[0].id))
-  if (level) start(level)
-  else root.innerHTML = '<h2>Такого уровня нет</h2><a href="./">В лобби</a>'
-} else lobby()
+if (import.meta.env.DEV) {
+  window.addEventListener('keydown', event => {
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    const key = /^(?:Digit|Numpad)([123])$/.exec(event.code)
+    if (!key || event.target.closest('input, textarea, [contenteditable]')) return
+    event.preventDefault()
+    train(currentLevel, Number(key[1]))
+  })
+}
+if (import.meta.env.DEV && currentLevel?.phases[phase - 1]) train(currentLevel, phase)
+else lobby()
