@@ -1,6 +1,7 @@
 import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from './impact.js'
 import { drawProp } from './props.js'
+import { drawAtmosphere } from './atmosphere.js'
 
 const floor = 412
 const mint = '#aaffdc'
@@ -40,15 +41,15 @@ function dodge({ hero, boss, attack, prop }) {
     if (attack.until > .54) return ['', 'УДАР СВЕРХУ!']
     return ['W', corner ? 'В ЦЕНТР!' : 'ПРЫГАЙ!']
   }
-  if (corner) return ['W', 'ПРЫЖОК В ЦЕНТР']
+  if (corner) return hero.cooldown ? ['W', 'ПРЫЖОК В ЦЕНТР'] : ['SHIFT', 'В ЦЕНТР!']
   if (!attack || (hero.x - boss.x) * boss.dir < 0) return
   const right = hero.x < boss.x
   if (attack.kind === 'rush') {
-    if (Math.abs(hero.x - boss.x) > 205) {
+    if (Math.abs(hero.x - boss.x) > 205 || hero.cooldown || (right ? boss.x >= 815 : boss.x <= 145)) {
       if (attack.until > .54) return ['', 'ДЕД РАЗОГНАЛСЯ!']
       return ['W', 'ПРЫГАЙ!']
     }
-    return [right ? '2×D' : '2×A', 'СКВОЗЬ ДЕДА!']
+    return ['SHIFT', 'СКВОЗЬ ДЕДА!']
   }
   if (attack.kind === 'slam') return
   const canCross = Math.abs(hero.x - boss.x) < 175 && (right ? boss.x < 815 : boss.x > 145)
@@ -115,7 +116,7 @@ function camera(c, f) {
   const fx = f.fx.at(-1)
   const strength = fx?.crit ? 13 : fx?.kind === 'light' ? 4 : 9
   const shake = fx ? Math.max(0, 1 - fx.age / .22) ** 2 * strength : 0
-  const zoom = 1.04 + .115 * near + shake * .003
+  const zoom = 1.008 + .024 * near + shake * .003
   const cx = (f.hero.x + f.boss.x) / 2
   const focalX = (zoom - 1) * cx
   const dx = inRange(-focalX + shake * Math.cos((fx?.age ?? 0) * 116), (1-zoom)*960, 0)
@@ -173,7 +174,7 @@ function fighter(c, actor, boss, time, hat, action) {
   const heavy = action?.kind === 'heavy'
   const walk = boss ? actor.walk : Math.min(1, Math.abs(actor.vx) / 330)
   const dash = actor.dash > 0
-  const scale = boss ? 1.32 : 1.1
+  const scale = boss ? 1.22 : 1.02
   const opts = { boss, time, hat, walk: h ? 0 : walk, flip: dir < 0, scale, swing, broom: !heavy }
   if (h) {
     c.fillStyle = '#231323ba'
@@ -184,19 +185,25 @@ function fighter(c, actor, boss, time, hat, action) {
   c.save()
   c.translate(x, floor - h)
   if (dash) {
+    const behind = -Math.sign(actor.vx)
+    for (let i = 0; i < 8; i++) {
+      const t = (1 - actor.dash / .22 + i * .39) % 1
+      c.fillStyle = i % 2 ? '#6bf4cd82' : '#fff8cdad'
+      c.fillRect(behind * (24 + 100 * t), -12 - i * 13, behind * (58 - 46 * t), i % 3 + 2)
+    }
     for (let n = 3; n > 0; n--) {
-      c.globalAlpha = .35 / n
-      drawBather(c, -n * Math.sign(actor.vx) * 27, 0, opts)
+      c.globalAlpha = .46 / n
+      drawBather(c, n * behind * 32, 0, opts)
     }
     c.globalAlpha = 1
   }
-  const lean = hurt > 0 ? -.18 : dash ? .34 : swing * .12 + (boss ? 0 : walk * .07)
+  const lean = dash ? .34 * Math.sign(actor.vx) * dir : hurt > 0 ? -.18 : swing * .12 + (boss ? 0 : walk * .07)
   c.rotate(lean * dir)
   c.scale(1 + Math.max(0,hurt) * .49, 1 - Math.max(0,hurt) * .46)
   drawBather(c, 0, 0, opts)
   if (heavy) {
     c.scale(dir, 1)
-    c.translate(40, -56)
+    c.translate(39, -53)
     c.rotate(action.charging ? -1.02 + swing * .68 : -1.18 + swing * 1.25)
     drawProp(c, 'ladle', 37, 0)
     if (action.charging) {
@@ -216,6 +223,7 @@ export function drawDuel(ctx, f, hat) {
   const { hero, boss, action, attack, time } = f
   ctx.save()
   const view = camera(ctx, f)
+  drawAtmosphere(ctx, f)
   ctx.fillStyle = '#ff784544'
   ctx.fillRect(0, 396, 186, 24)
   if (hero.x < 186 && !hero.h) caption(ctx, 'ЖАР!', hero.x, 245, '#ff8040')
@@ -238,6 +246,12 @@ export function drawDuel(ctx, f, hat) {
   fighter(ctx, boss, true, time)
   trail(ctx, hero, action?.kind, mint)
   fighter(ctx, hero, false, time, hat, action)
+  if (hero.cooldown > 0 && hero.dash <= 0) {
+    ctx.fillStyle = '#201124'
+    ctx.fillRect(hero.x - 26, floor + 10, 52, 8)
+    ctx.fillStyle = mint
+    ctx.fillRect(hero.x - 24, floor + 12, 48 * (1 - hero.cooldown / .51), 4)
+  }
   if (f.prop) hazard(ctx, f.prop, time)
   for (const event of f.fx) drawImpact(ctx, event)
   ctx.restore()

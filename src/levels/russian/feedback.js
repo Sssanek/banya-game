@@ -52,6 +52,7 @@ export function withFeedback(scene, shelf, hat) {
         hit(target, amount)
         topic = combo.record(target, amount, details) ?? topic
       })
+      if (action === 'dash') sfx('dash')
       dialogue.update(dt, topic ?? action)
     },
     draw(ctx) {

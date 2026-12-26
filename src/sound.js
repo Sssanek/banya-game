@@ -80,6 +80,7 @@ export function sfx(name, variant = 0) {
     case 'boss': syllable(true); break
     case 'hero': syllable(false); break
     case 'smash': rustle(1300, .24, .36, .005); pop(144, 42, .21, .27); break
+    case 'dash': rustle(1040, .24, .36, .045); rustle(3200, .14, .15, .026); break
     case 'chain': pop(470 + Math.min(variant, 12) * 42, 250, .077, .08); break
     case 'move': rustle(2300, 0.045, 0.24); break
     case 'select': pop(690, 185, 0.09, 0.16); break

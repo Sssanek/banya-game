@@ -12,7 +12,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   const controls = new AbortController()
   const held = new Set(), tapped = new Set()
   const input = { down: key => held.has(key), pressed: key => tapped.has(key) }
-  const buttonKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Space', ...keys]
+  const buttonKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Space','ShiftLeft','ShiftRight', ...keys]
   let game, lastTime, animation, paused = false, transition = 0
 
   root.innerHTML = `
@@ -170,7 +170,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     if (e.code === 'Escape' && !e.repeat) return pause(!paused)
     if (!buttonKeys.includes(e.code) || paused || !game) return
     e.preventDefault()
-    if (e.repeat || (transition && (keys.includes(e.code) || e.code === 'Space'))) return
+    if (e.repeat || (transition && (keys.includes(e.code) || e.code === 'Space' || e.code.startsWith('Shift')))) return
     held.add(e.code)
     tapped.add(e.code)
   }, options)

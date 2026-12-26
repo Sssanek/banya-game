@@ -84,6 +84,41 @@ test('Рывок из угла срабатывает, даже если пер�
   assert.ok(state.hero.x > state.boss.x)
 })
 
+for (const shift of ['ShiftLeft', 'ShiftRight']) {
+  test(shift + ' без направления выводит за спину деда из обоих углов', () => {
+    for (const fps of [30, 60, 120]) {
+      for (const side of [1, -1]) {
+        const { state: { hero, boss }, frame, until } = duel(fps)
+        hero.x = side === 1 ? 48 : 912
+        boss.x = hero.x + side * 89
+        frame(shift)
+        assert.ok(hero.dash > 0)
+        until(() => !hero.dash)
+        assert.ok((hero.x - boss.x) * side > 0)
+        frame(shift)
+        assert.equal(hero.dash, 0)
+        until(() => !hero.cooldown)
+        frame(shift)
+        assert.ok(hero.dash > 0)
+      }
+    }
+  })
+}
+
+test('Shift учитывает удерживаемое направление и не повторяется от удержания', () => {
+  for (const [key, dir] of [['KeyA', -1], ['ArrowRight', 1]]) {
+    const { state: { hero }, update } = createDuel(() => .38)
+    hero.x = 480
+    let dashes = 0
+    for (let i = 0; i < 60; i++) {
+      const input = { down: code => code === key || code === 'ShiftLeft', pressed: code => !i && code === 'ShiftLeft' }
+      if (update(1 / 60, input, () => {}) === 'dash') dashes++
+      if (!i) assert.equal(Math.sign(hero.vx), dir)
+    }
+    assert.equal(dashes, 1)
+  }
+})
+
 test('Ковш отражает падающее ведро и наносит один ответный удар', () => {
   const { state, hits, frame, until } = duel()
   state.prop = { kind: 'bucket', x: state.hero.x, y: 114, age: .66, warning: .59, dir: 1 }

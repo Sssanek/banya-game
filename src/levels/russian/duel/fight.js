@@ -8,14 +8,14 @@ const attacks = {
 const bossPower = { swat: .63, sweep: .75, rush: .86, slam: 1.04, bucket: .96, coal: .72 }
 
 export function createDuel(random = Math.random) {
-  const hero = { x: 278, h: 0, vy: 0, vx: 0, dir: 1, hurt: 0, dash: 0, swing: 0 }
+  const hero = { x: 278, h: 0, vy: 0, vx: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }
   const boss = { x: 685, h: 0, dir: -1, walk: 0, hurt: 0, swing: 0, strike: 0 }
   const f = {
     hero, boss, time: 0, fx: [], freeze: 0,
     action: null, attack: null, prop: null, dust: [],
   }
   let nextMove = 0.84, nextProp = 3 + random() * 2, prevMove = ''
-  let tap = 0, tapWindow = 0, dashReady = 0, jumpBuffer = 0, strongBuffer = 0, lightBuffer = 0
+  let tap = 0, tapWindow = 0, jumpBuffer = 0, strongBuffer = 0, lightBuffer = 0
   let retreat = 0, hurtGuard = 0, airUsed = false, vault = 0
   let dashBuffer = 0, reaction
   const gap = () => Math.abs(hero.x - boss.x)
@@ -51,30 +51,34 @@ export function createDuel(random = Math.random) {
   }
 
   // Запоминаем и быстрые нажатия во время короткого стоп-кадра при попадании.
-  function readTap(input) {
+  function readDash(input, axis) {
     const pressed = input.pressed('KeyA') || input.pressed('ArrowLeft') ? -1
       : input.pressed('KeyD') || input.pressed('ArrowRight') ? 1 : 0
-    if (pressed) {
-      if (tap === pressed && tapWindow > 0 && dashReady <= 0) {
-        dashBuffer = pressed
-        tap = 0
-      } else {
-        tap = pressed
-        tapWindow = 0.24
-      }
+    const shift = input.pressed('ShiftLeft') || input.pressed('ShiftRight')
+    const doubleTap = pressed && tap === pressed && tapWindow > 0
+    if ((shift || doubleTap) && hero.cooldown <= 0) {
+      const edge = hero.x < 180 || hero.x > 780
+      const room = face() < 0 ? boss.x < 815 : boss.x > 145
+      const auto = edge || !room ? Math.sign(480 - hero.x) : -face()
+      dashBuffer = axis || pressed || auto || hero.dir
+      tap = 0
+    } else if (pressed) {
+      tap = pressed
+      tapWindow = 0.24
     }
   }
 
-  function move(dt, input) {
-    const left = input.down('KeyA') || input.down('ArrowLeft')
-    const right = input.down('KeyD') || input.down('ArrowRight')
-    const axis = Number(right) - Number(left)
+  function move(dt, axis) {
     if (dashBuffer) {
       hero.dash = .22
       hero.vx = 940 * dashBuffer
       vault = 0
-      dashReady = .73
+      hero.cooldown = .73
+      reaction = 'dash'
       dashBuffer = 0
+    } else if (hero.dash > 0) {
+      hero.dash = Math.max(0, hero.dash - dt)
+      if (!hero.dash) hero.vx *= .4
     }
     if (!hero.h && jumpBuffer > 0 && hero.dash <= 0) {
       jumpBuffer = 0
@@ -244,7 +248,10 @@ export function createDuel(random = Math.random) {
 
   function update(dt, input, hit) {
     reaction = undefined
-    readTap(input)
+    const left = input.down('KeyA') || input.down('ArrowLeft')
+    const right = input.down('KeyD') || input.down('ArrowRight')
+    const axis = Number(right) - Number(left)
+    readDash(input, axis)
     for (const event of [...f.fx, ...f.dust]) event.age += dt
     f.fx = f.fx.filter(e => e.age < 0.55)
     f.dust = f.dust.filter(e => e.age < 0.26)
@@ -262,14 +269,13 @@ export function createDuel(random = Math.random) {
     strongBuffer -= dt
     lightBuffer -= dt
     tapWindow -= dt
-    dashReady -= dt
-    hero.dash -= dt
+    hero.cooldown = Math.max(0, hero.cooldown - dt)
     hero.hurt -= dt
     boss.hurt -= dt
     retreat -= dt
     nextProp -= dt
     hurtGuard -= dt
-    move(dt, input)
+    move(dt, axis)
     opponent(dt, hit)
     // Можно перепрыгнуть соперника и ударить с другой стороны.
     if (hero.dash <= 0 && !vault && Math.abs(hero.h - boss.h) < 88 && gap() < 89) {
