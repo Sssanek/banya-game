@@ -44,8 +44,11 @@ function dodge({ hero, boss, attack, prop }) {
   if (!attack || (hero.x - boss.x) * boss.dir < 0) return
   const right = hero.x < boss.x
   if (attack.kind === 'rush') {
-    if (Math.abs(hero.x - boss.x) > 205) return [right ? '2×A' : '2×D', 'РЫВОК НАЗАД']
-    return [right ? '2×D' : '2×A', 'РЫВОК СКВОЗЬ ДЕДА']
+    if (Math.abs(hero.x - boss.x) > 205) {
+      if (attack.until > .54) return ['', 'ДЕД РАЗОГНАЛСЯ!']
+      return ['W', 'ПРЫГАЙ!']
+    }
+    return [right ? '2×D' : '2×A', 'СКВОЗЬ ДЕДА!']
   }
   if (attack.kind === 'slam') return
   const canCross = Math.abs(hero.x - boss.x) < 175 && (right ? boss.x < 815 : boss.x > 145)
@@ -56,9 +59,8 @@ function cue(c, f) {
   const tip = dodge(f)
   if (!tip) return
   const [key, text] = tip
-  // Освобождаем место в верхней части экрана для ведра и прыжка деда.
-  const overhead = f.prop?.kind === 'bucket' ? f.prop.x : f.attack?.kind === 'slam' ? f.attack.target : null
-  const center = overhead > 290 && overhead < 670 ? (overhead < 480 ? 611 : 353) : 480
+  // Между счётчиком слева и портретом справа.
+  const center = 464
   const width = key.length * 18 + 16
   const x = center - (width + text.length * 16) / 2
   if (key) {
@@ -76,20 +78,20 @@ function cue(c, f) {
   caption(c, text, key ? center + 8 + width / 2 : center, 99, key ? '#fff5d0' : gold, 16)
 }
 
-function chargeGauge(c, charge, time) {
+function chargeGauge(c, { charge, key }, time) {
   const full = charge >= 1
-  caption(c, full ? 'ОТПУСТИ S!' : 'КОВШ ' + Math.floor(charge * 100) + '%', 830, 87, full ? mint : gold, 16)
+  caption(c, full ? 'ОТПУСТИ ' + key + '!' : 'КОВШ ' + Math.floor(charge * 100) + '%', 464, 141, full ? mint : gold, 16)
   c.fillStyle = '#221020'
-  c.fillRect(745, 93, 170, 24)
+  c.fillRect(379, 147, 170, 24)
   for (let i = 0; i < 10; i++) {
-    const x = 751 + i * 16
+    const x = 385 + i * 16
     const w = Math.ceil(14 * inRange(charge * 10 - i, 0, 1))
     c.fillStyle = '#553146'
-    c.fillRect(x, 99, 14, 12)
+    c.fillRect(x, 153, 14, 12)
     c.fillStyle = full ? mint : i < 6 ? gold : '#ff8448'
-    c.fillRect(x, 99, w, 12)
+    c.fillRect(x, 153, w, 12)
     c.fillStyle = full && Math.floor(time * 12) % 10 === i ? '#fff' : '#fffbc66b'
-    c.fillRect(x, 99, w, full ? 7 : 4)
+    c.fillRect(x, 153, w, full ? 7 : 4)
   }
 }
 
@@ -99,7 +101,7 @@ function heatPopup(c, { x, y, dir, amount, age, crit, kind }, view) {
   const size = (crit ? 23 : 17) + Math.round(5 * Math.max(0, 1 - t * 4))
   const label = '+' + Number(amount.toFixed(2)).toString().replace('.', ',') + '%'
   const cx = x * view.zoom + view.dx + dir * (53 + t * 43)
-  const cy = Math.max(crit ? 178 : 148, y * view.zoom + view.dy - 126 - 58 * t * (2 - t))
+  const cy = Math.max(crit ? 212 : 179, y * view.zoom + view.dy - 114 - 51 * t * (2 - t))
   c.save()
   c.globalAlpha = Math.min(1, (1 - t) * 5)
   if (crit) caption(c, 'КРИТ!', cx, cy - size - 6, '#ff9352', 16)
@@ -111,7 +113,7 @@ function heatPopup(c, { x, y, dir, amount, age, crit, kind }, view) {
 function camera(c, f) {
   const near = Math.max(0, 1 - Math.abs(f.hero.x - f.boss.x) / 550)
   const fx = f.fx.at(-1)
-  const strength = fx?.kind === 'light' ? 4 : 9
+  const strength = fx?.crit ? 13 : fx?.kind === 'light' ? 4 : 9
   const shake = fx ? Math.max(0, 1 - fx.age / .22) ** 2 * strength : 0
   const zoom = 1.04 + .115 * near + shake * .003
   const cx = (f.hero.x + f.boss.x) / 2
@@ -195,7 +197,7 @@ function fighter(c, actor, boss, time, hat, action) {
   if (heavy) {
     c.scale(dir, 1)
     c.translate(40, -56)
-    c.rotate(-1.18 + swing * 1.25)
+    c.rotate(action.charging ? -1.02 + swing * .68 : -1.18 + swing * 1.25)
     drawProp(c, 'ladle', 37, 0)
     if (action.charging) {
       c.fillStyle = action.charge >= 1 ? mint : gold
@@ -244,10 +246,6 @@ export function drawDuel(ctx, f, hat) {
   ctx.save()
   if (!attack && last?.kind === 'parry') caption(ctx, 'ОТБИТО!', 480, 103, mint, 22)
   else cue(ctx, f)
-  if (action?.charging) chargeGauge(ctx, action.charge, time)
-  if (f.combo > 1) {
-    const size = 17 + Math.round(6 * Math.max(0, f.streak - .81) / .37)
-    caption(ctx, '×' + f.combo + ' СЕРИЯ', 136, 103, f.combo >= 5 ? gold : mint, size)
-  }
+  if (action?.charging) chargeGauge(ctx, action, time)
   ctx.restore()
 }

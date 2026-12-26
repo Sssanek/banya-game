@@ -1,0 +1,63 @@
+import { sfx } from '../../sound.js'
+import { drawCombo } from './combo.js'
+import { createDialogue, drawDialogue } from './dialogue.js'
+
+// В финале между двумя успешными контратаками проходит около 2,45 с.
+export function createCombo(shelf) {
+  const state = { combo: 0, comboHeat: 0, hits: [], time: 0, comboAge: 0, streak: 0, window: shelf === 3 ? 3 : 1.65 }
+  function reset() {
+    state.combo = state.comboHeat = state.streak = 0
+    state.hits.length = 0
+  }
+
+  function tick(dt) {
+    state.time += dt
+    state.comboAge += dt
+    state.streak = Math.max(0, state.streak - dt)
+    if (state.combo && !state.streak) reset()
+  }
+
+  function record(target, amount, { kind, crit } = {}) {
+    if (amount < .1) return // жар у печи
+    if (target === 'player') {
+      reset()
+      return 'hurt'
+    }
+    state.combo++
+    state.comboAge = 0
+    state.comboHeat += amount
+    state.hits.push({ kind, crit })
+    if (state.hits.length > 10) state.hits.shift()
+    state.comboKind = kind
+    state.comboCrit = crit
+    state.streak = state.window
+    if (crit || kind === 'parry' || kind === 'heavy') sfx('smash')
+    else if (state.combo > 1) sfx('chain', state.combo)
+    if (kind === 'parry') return 'parry'
+    if (crit) return 'crit'
+    if (state.combo >= 3 && state.combo % 3 === 0) return 'streak'
+  }
+  return { state, tick, record }
+}
+
+// Эффекты слушают попадания каждой полки. В общий бой они уходят без изменений.
+export function withFeedback(scene, shelf, hat) {
+  const combo = createCombo(shelf)
+  const dialogue = createDialogue(shelf)
+  return {
+    update(dt, input, hit) {
+      combo.tick(dt)
+      let topic
+      const action = scene.update(dt, input, (target, amount, details) => {
+        hit(target, amount)
+        topic = combo.record(target, amount, details) ?? topic
+      })
+      dialogue.update(dt, topic ?? action)
+    },
+    draw(ctx) {
+      scene.draw(ctx)
+      drawCombo(ctx, combo.state)
+      drawDialogue(ctx, dialogue.current, hat)
+    },
+  }
+}

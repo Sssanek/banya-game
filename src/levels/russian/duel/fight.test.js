@@ -70,6 +70,20 @@ test('Двойное нажатие даёт рывок сквозь летящ�
   assert.deepEqual(hits, [])
 })
 
+test('Рывок из угла срабатывает, даже если первый тап пришёлся на стоп-кадр', () => {
+  const { state, frame, until } = duel()
+  state.hero.x = 48
+  state.boss.x = 137
+  frame('Space')
+  until(() => state.freeze > 0)
+  frame('KeyD')
+  for (let i = 0; i < 4; i++) frame()
+  frame('KeyD')
+  assert.ok(state.hero.dash > 0)
+  until(() => state.hero.dash <= 0)
+  assert.ok(state.hero.x > state.boss.x)
+})
+
 test('Ковш отражает падающее ведро и наносит один ответный удар', () => {
   const { state, hits, frame, until } = duel()
   state.prop = { kind: 'bucket', x: state.hero.x, y: 114, age: .66, warning: .59, dir: 1 }

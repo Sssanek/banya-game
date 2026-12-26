@@ -1,17 +1,35 @@
 const snap = n => 2 * Math.round(n / 2)
 const cream = '#fffbd2'
 
-export function drawImpact(ctx, { x, y, dir, kind, age, combo = 0 }) {
+export function drawImpact(ctx, { x, y, dir, kind, age, amount = 0, crit }) {
   if (age < 0 || age >= 0.55) return
   const parry = kind === 'parry', hurt = kind === 'hurt'
-  const strong = parry || kind === 'heavy'
-  const accent = hurt ? '#ff572d' : parry ? '#4dffda' : '#ffbc24'
+  const strong = crit || parry || kind === 'heavy'
+  const accent = hurt ? '#ff572d' : crit ? '#ff4273' : parry ? '#4dffda' : '#ffbc24'
   const spark = hurt ? '#ffc34e' : parry ? '#ffe869' : '#90ffca'
-  const power = (strong ? 1.32 : 1) + Math.min(combo, 6) * 0.025
+  const power = (crit ? 1.58 : strong ? 1.28 : 1) + Math.min(amount, 3) * .07
   const alpha = ctx.globalAlpha
   ctx.save()
   ctx.translate(snap(x), snap(y))
   ctx.scale(dir, 1)
+
+  // Кольцо расходится во время стоп-кадра, прежде чем бойцы отлетят.
+  if ((crit || parry) && age < .24) {
+    const t = age / .24
+    ctx.save()
+    ctx.scale(1, .79)
+    ctx.rotate(-.3)
+    for (let i = 0; i < 3; i++) {
+      const r = 19 + (crit ? 176 : 142) * t * (2 - t) - i * 8
+      ctx.globalAlpha = alpha * (1 - t) * (i ? .55 : 1)
+      ctx.lineWidth = (i ? 3 : 10) * (1 - t)
+      ctx.strokeStyle = i === 1 ? cream : accent
+      ctx.beginPath()
+      ctx.arc(0, 0, r, -.9 + i * 2, 4.1 + i * 2)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
 
   // Два слоя ломаной вспышки. Лучи вытягиваются в сторону удара.
   const flash = age / (strong ? 0.19 : 0.14)
@@ -39,7 +57,7 @@ export function drawImpact(ctx, { x, y, dir, kind, age, combo = 0 }) {
   if (t < 1) {
     ctx.globalAlpha = alpha * Math.min(1, (1 - t) * 3)
     for (let i = 0; i < (strong ? 19 : 12); i++) {
-      const a = i * 2.4 + combo * 0.29
+      const a = i * 2.4 + amount * 5
       const dx = Math.cos(a) + 0.32, dy = Math.sin(a) - 0.15
       const radius = power * (28 + (48 + i * 17 % 49) * t * (2 - t))
       ctx.fillStyle = [cream, accent, spark][i % 3]

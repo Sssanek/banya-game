@@ -7,7 +7,7 @@ export function setVolume(value) {
   if (master) master.gain.setTargetAtTime(volume, context.currentTime, 0.005)
 }
 
-export function sfx(name) {
+export function sfx(name, variant = 0) {
   const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext
   if (!Audio || !volume) return
   const active = globalThis.navigator?.userActivation?.isActive
@@ -58,7 +58,28 @@ export function sfx(name) {
     play(source, filter, duration, peak, attack)
   }
 
+  // Короткий озвученный слог. Высота голоса и резонанс гласной независимы.
+  function syllable(boss) {
+    const pitch = (boss ? 87 : 184) + (variant % 7) * (boss ? 3 : 7)
+    const duration = boss ? .126 : .086
+    const source = context.createOscillator()
+    source.type = boss ? 'sawtooth' : 'square'
+    source.frequency.setValueAtTime(pitch * (boss ? 1.13 : .88), now)
+    source.frequency.linearRampToValueAtTime(pitch, now + .019)
+    source.frequency.linearRampToValueAtTime(pitch * (boss ? .84 : 1.07), now + duration)
+    const throat = context.createBiquadFilter()
+    throat.type = 'bandpass'
+    throat.Q.value = boss ? 1.8 : 2.3
+    throat.frequency.value = (boss ? 320 : 690) + (variant % 4) * 64
+    source.connect(throat)
+    play(source, throat, duration, boss ? .26 : .13, .009)
+  }
+
   switch (name) {
+    case 'boss': syllable(true); break
+    case 'hero': syllable(false); break
+    case 'smash': rustle(1300, .24, .36, .005); pop(144, 42, .21, .27); break
+    case 'chain': pop(470 + Math.min(variant, 12) * 42, 250, .077, .08); break
     case 'move': rustle(2300, 0.045, 0.24); break
     case 'select': pop(690, 185, 0.09, 0.16); break
     case 'hit': rustle(3100, 0.16, 0.42); pop(320, 90, 0.085, 0.18); break
