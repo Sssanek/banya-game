@@ -17,3 +17,8 @@ Desktop.ini
 
 # Diagnostic output
 *.log
+
+# Browser build
+node_modules/
+dist/
+.vite/
