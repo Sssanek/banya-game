@@ -1,7 +1,39 @@
-import { drawBather } from '../../art/bather.js'
+// Крупный план для реплик. Сохраняем исходную посадку глаз, рта и шапки,
+// чтобы анимация речи и жара не зависела от пропорций игрового спрайта.
+function portraitBase(ctx, boss, hat) {
+  ctx.save()
+  ctx.lineCap = ctx.lineJoin = 'round'
+  const ink = '#281d21', skin = '#ffc293', shadow = '#d77753'
+  const cloth = boss ? '#cc482a' : '#20887d'
+  const accent = boss ? '#ffb445' : '#82f3cf'
+  function shape(d, fill, width = 2.2, stroke = ink) {
+    const path = new Path2D(d)
+    if (fill) { ctx.fillStyle = fill; ctx.fill(path) }
+    if (width) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(path) }
+  }
+  shape('M-30 -62Q-44 -60 -45 -36L-27 -30L-17 -54Z', cloth)
+  shape('M-32 -21L-29 -51Q-31 -71 -9 -73H16Q33 -70 32 -44L34 -21Q2 -15 -32 -21Z', cloth)
+  shape('M-15 -66L11 -38L17 -46L-1 -67ZM20 -68L-10 -37H1L29 -62Z', accent, 1.3)
+  shape('M21 -60Q30 -66 38 -55L42 -41Q32 -31 22 -38', cloth)
+  // Лицо и головной убор.
+  shape('M-27 -93Q-31 -75 -18 -65Q2 -52 23 -66Q31 -73 27 -93Z', skin)
+  shape('M-27 -87Q-36 -91 -32 -79Q-30 -74 -23 -76', shadow)
+  shape('M-24 -89L-17 -71L-9 -70L-13 -87Z', boss ? '#d7b695' : '#553729', 0)
+  if (boss) {
+    shape('M-24 -81Q-13 -68 6 -73Q22 -69 27 -77Q34 -61 23 -52L24 -46L14 -48L7 -42L-1 -47L-9 -45L-10 -51Q-29 -59 -24 -81Z', '#eed5ae')
+    shape('M-21 -68L-4 -53L-5 -60L6 -48L14 -55L11 -49L6 -45L-1 -49L-7 -48L-9 -54Z', '#b39989', 0)
+    shape('M8 -76Q-2 -79 -14 -66Q-5 -64 8 -70Q22 -62 29 -68Q19 -79 8 -76Z', '#fff5d7', 1.4)
+  }
+  const felt = { wool: '#f3aa30', felt: '#9fe4ce', linen: '#f9e5b1' }[hat] || '#fbf0d4'
+  shape('M-8 -116Q-14 -131 -1 -128Q7 -126 0 -116Z', cloth)
+  shape('M-35 -88Q-25 -96 -22 -110Q-18 -120 -3 -120Q18 -122 23 -106L32 -94Q33 -88 24 -90Q0 -94 -26 -84Q-36 -79 -35 -88Z', felt)
+  shape('M-32 -86Q-18 -95 -11 -115L0 -118Q-4 -103 2 -96Z', '#b68f694f', 0)
+  shape('M-30 -90Q-7 -101 27 -95', null, 2.4, cloth)
+  shape('M-3 -116Q4 -112 4 -100', null, 1, '#b8976e')
+  shape('M12 -113L14 -109L18 -108L15 -105L16 -101L12 -103L8 -101L9 -105L6 -108L10 -109Z', cloth, 0)
+  ctx.restore()
+}
 
-// Тот же боец и тот же ракурс, что на полке. Штрихи поверх лица заданы
-// в координатах drawBather, от подошв. Кивок двигает и силуэт, и детали.
 export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
   const stage = heat >= 90 ? 3 : heat >= 65 ? 2 : heat >= 33 ? 1 : 0
   const angry = boss && shelf === 3
@@ -23,7 +55,7 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
   c.fillRect(0, 0, 60, 64)
   c.translate(29, 106 - Math.round(jaw * .45 + Math.sin(time * 4) * (stage ? 1 : .4)))
   c.scale(.86, .86)
-  drawBather(c, 0, 0, { boss, hat: boss ? null : hat, broom: false })
+  portraitBase(c, boss, boss ? null : hat)
 
   // Срез скулы, тень от шапки и щетина.
   path(cheek, 'M-16 -86L-2 -90L25 -90L26 -80L23 -72L15 -69L-5 -69L-16 -74Z')

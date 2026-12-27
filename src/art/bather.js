@@ -1,78 +1,183 @@
-// Координаты персонажа — середина подошв. При масштабе 1 рост около 125 px.
-export function drawBather(ctx, x, y, {
-  boss = false, scale = 1, flip = false, swing = 0, broom = true, hat = null,
-  time = 0, walk = 0, seated = false,
-} = {}) {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(flip ? -scale : scale, scale)
-  ctx.lineCap = ctx.lineJoin = 'round'
-  const ink = '#281d21', skin = '#ffc293', shadow = '#d77753'
-  const cloth = boss ? '#cc482a' : '#20887d'
-  const accent = boss ? '#ffb445' : '#82f3cf'
-  function shape(d, fill, width = 2.2, stroke = ink) {
-    const path = new Path2D(d)
-    if (fill) { ctx.fillStyle = fill; ctx.fill(path) }
-    if (width) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(path) }
+import { box, color, fill, ink, line, paint } from './sprites/pixels.js'
+import { head } from './sprites/faces.js'
+import { broom, ladle, pail } from './sprites/gear.js'
+import { pose } from './sprites/motion.js'
+
+const jade = {
+  shade:color(0x14283b), dark:color(0x114353), base:color(0x127373),
+  light:color(0x22b295), edge:color(0x72f4ba), rim:color(0xc5ffd1),
+}
+const ember = {
+  shade:color(0x371831), dark:color(0x752234), base:color(0xc63624),
+  light:color(0xfc6929), edge:color(0xffb637), rim:color(0xffeb93),
+}
+const skin = color(0xf3925a), tan = color(0xad4938), light = color(0xffcd86)
+const sole = color(0xfbc681), gold = color(0xffbd3f), rust = color(0xbd4d2a)
+
+function leg([kx, ky, x, y, tip], hip, cloth, near, boss) {
+  const size = boss ? 8 : 6
+  const side = near ? -4 : 4
+  const mid = near ? skin : tan
+  // Икра, обмотка и деревянная подошва. Носок отрывается последним.
+  line(ink, size, kx,ky, x,y)
+  line(tan, size-2, kx,ky, x,y)
+  line(mid, size-3, kx+1,ky, x+1,y)
+  line(ink, 3, x-2,y+1, x+6,y+1+tip)
+  line(near ? sole : rust, 1, x-2,y+1, x+6,y+1+tip)
+  line(mid, 2, x,y-1, x+5,y+tip)
+  line(cloth.dark, 2, x+1,y-2, x+3,y+tip)
+  line(cloth.edge, 1, x+1,y-2, x+3,y+tip)
+  // Свободные тёмные штаны с манжетой у колена.
+  line(ink, size+3, side,hip, kx,ky-1)
+  line(cloth.shade, size+1, side,hip, kx,ky-1)
+  line(near ? cloth.dark : cloth.shade, 3, side+2,hip, kx+2,ky-1)
+  line(ink, 2, kx-size/2,ky+2, kx+size/2,ky+1)
+  line(near ? cloth.light : cloth.base, 1, kx-2,ky+1, kx+3,ky)
+}
+
+function robe(o, p, c) {
+  const { dx:x, dy:y, hip:h, run, near, far } = p
+  const w = o.boss ? 13 : 9
+  const lift = o.dash ? 6 : run ? 3 : 0
+  const hem = h + (o.seated ? 5 : 10)
+  const left = -w - 2 + Math.min(0, near[0]+5) - lift
+  const right = w + Math.max(0,far[0]-8) + 2
+  // Две полы расходятся над коленями. Кромка с изнанки темнее.
+  fill(c.dark, -w,h-3, w,h-3, right,hem-2, 1,hem, left,hem-lift)
+  fill(c.base, -w+2,h-2, w-1,h-2, right-1,hem-3, 5,hem-1, -3,h+4, left+2,hem-lift-1)
+  fill(c.light, 0,h, w-2,h, right-1,hem-3, 6,hem-2)
+  fill(c.shade,-5,h,-2,h+1,left+2,hem-2-lift)
+  line(c.edge,1, -1,h+1, 5,hem-1, right-1,hem-3)
+  line(c.light,1,left+1,hem-lift-1, -3,hem-2)
+  // Плечи двигаются относительно пояса, наклон не вращает ступни.
+  fill(c.dark, -w,h, x-w-1,y+3, x-5,y-3, x+6,y-2, x+w+1,y+3, w,h)
+  fill(c.base, -w+4,h-1, x-w+2,y, x+5,y-2, x+w,y+2, w-2,h)
+  fill(c.light, x+5,y, x+w+1,y+3, w,h, 4,h, x+7,y+6)
+  fill(c.shade,-w,h-3, x-w,y+6, x-3,y+10, -2,h-3)
+  line(c.dark,2, x-5,y+4, 1,h-4, w-3,h-7)
+  fill(tan, x-4,y-6, x+6,y-6, x+6,y+1, x+3,y+7, x-4,y)
+  fill(skin,x-1,y-2,x+6,y-3,x+4,y+4)
+  line(c.edge,3, x-5,y-2, x+4,y+7)
+  line(c.rim,1, x-4,y-2, x+4,y+5)
+  line(c.shade,5, x+7,y, 0,h-2)
+  line(c.edge,3, x+7,y, -1,h-3)
+  line(c.rim,1, x+8,y+1, 1,h-4)
+  // Широкий кушак и латунная пряжка.
+  box(ink,-w,h-3,w*2+1,5)
+  box(c.shade,-w,h-2,w*2,2)
+  box(rust,2,h-3,6,5)
+  box(gold,2,h-3,5,4)
+  box(ink,3,h-2,3,2)
+  box(c.rim,2,h-3,2)
+}
+
+function ties(o,p,c) {
+  const y = p.hip - 2
+  const wind = o.dash && !p.backward ? 19 : p.run && o.forward !== -1 ? 11 : 0
+  const wave = Math.round(Math.sin(o.time*11)*2)
+  const end = -14 - wind
+  line(c.dark,4, -6,y, -13,y+1, end,y+10-wind*.76+wave)
+  line(c.edge,2, -6,y-1, -13,y, end,y+9-wind*.76+wave)
+  line(c.light,2, -7,y, -11,y+4, end+4,y+13-wind*.56-wave)
+  box(c.rim,end-1,Math.round(y+8-wind*.76+wave),2)
+}
+
+function arm(c, x,y, ex,ey, hx,hy, boss, near) {
+  const w = boss ? 10 : 8
+  line(ink,w+1, x,y, ex,ey)
+  line(c.dark,w-1, x,y, ex,ey)
+  line(near ? c.base : c.dark,w-3, x,y, ex-1,ey-1)
+  line(near ? c.light : c.base,2, x-3,y-3, ex-3,ey-2)
+  line(c.edge,1,x-3,y-3, x,y-4, x+2,y-4)
+  line(c.shade,2,ex-2,ey-1, ex+2,ey-3)
+  line(c.edge,2, ex-3,ey+2, ex+3,ey+1)
+  line(ink,w-2,ex,ey+2,hx,hy)
+  line(tan,w-4,ex,ey+2,hx,hy)
+  line(near ? skin : tan,w-5,ex,ey+1,hx,hy-1)
+  line(light,1,ex,ey,hx-1,hy-2)
+  const wx = Math.round(.3*ex+.7*hx), wy = Math.round(.3*ey+.7*hy)
+  box(c.shade,wx-2,wy-2,5,4)
+  box(c.edge,wx-2,wy-2,4,1)
+}
+
+function fist(x,y) {
+  box(ink,x-3,y-3,6,6)
+  box(tan,x-2,y-2,5,4)
+  box(skin,x-2,y-2,5,3)
+  box(light,x-1,y-2,3)
+  box(tan,x,y,3)
+}
+
+// Главная рука. Оружие и кисть всегда получают одну точку хвата.
+function lead(o,p,c) {
+  const { boss, swing = 0, charge = 0, gear, seated } = o
+  const { dx, dy, hip } = p
+  let x = dx + (boss ? 22 : 18) + Math.round(3*swing - 4*charge)
+  let y = dy + 8 + Math.round(5*swing - 9*charge)
+  if (gear === 'bucket') {
+    x = 20 + Math.round(3*charge + 5*swing)
+    y = -29 - Math.round(14*charge + 10*swing)
+  } else if (gear === 'ladle' && boss) {
+    x = Math.round(x + (26-x)*swing)
+    y = Math.round(y + (-24-y)*swing + charge*3)
+  } else if (gear === 'ladle') {
+    const unit = 2 * (o.scale ?? 1)
+    const rest = Math.max(dx+14, 18)
+    // На второй полке капли появляются в 38 px сбоку и 46 px над полом.
+    x = Math.round(rest + (Math.max(dx+8, 38/unit-11) - rest)*swing - charge)
+    y = Math.round((hip-6)*(1-swing) + (3-46/unit)*swing - 2*charge)
+  } else if (gear === 'heavy') {
+    x = 19
+    y = -26
+  } else if (gear === 'empty') {
+    x = dx + (seated ? 14 : 12) - p.pump
+    y = hip + (seated ? 1 : 4 - Math.abs(p.pump))
   }
-  shape('M-45 -1a45 6 0 1 0 90 0a45 6 0 1 0 -90 0', '#100a1077', 0)
-  // Тапки, ноги, халат и пояс.
-  for (const dx of [-19, 15]) {
+  const ex = Math.round((dx+7+x)/2)+1
+  const ey = Math.round((dy+3+y)/2)+(gear === 'empty' ? 1 : 7)
+  arm(c,dx+7,dy+2,ex,ey,x,y,boss,false)
+  let tip = [x,y]
+  if (gear === 'bucket') {
+    if (!o.released) pail(x+10,y-2)
+  } else if (gear === 'ladle') {
+    const angle = boss ? -.8 - charge*.47 + swing*.89 : -.94 - charge*.29 + swing*.69
+    tip = ladle(x,y,angle,boss)
+  } else if (gear === 'heavy') {
+    tip = ladle(x,y,o.angle,true)
+  } else if (gear === 'broom') {
+    tip = broom(x,y,.32 + swing*1.13 - charge*.67 + p.breath*.035)
+  }
+  fist(x,y)
+  return tip
+}
+
+// Опора — середина подошв. Возвращаем координаты края оружия для искр.
+export function drawBather(ctx, x, y, options = {}) {
+  const { boss, scale = 1, flip, seated, dash, time = 0, broom = true } = options
+  const c = boss ? ember : jade
+  const o = { gear:broom ? 'broom' : 'empty', strideFrame:time*28, ...options, time }
+  const p = pose(o)
+  const { dx, dy, hip, pump } = p
+  leg(p.far,hip,c,false,boss)
+  leg(p.near,hip,c,true,boss)
+  const tip = lead(o,p,c)
+  ties(o,p,c)
+  robe(o,p,c)
+  const ex = dash ? (p.backward ? -16 : -6) : seated ? -10 : dx - 11 + pump
+  const ey = dy + (seated ? 9 : 11) - Math.abs(pump)*.3
+  const hx = dash ? (p.backward ? -10 : -18) : seated ? -5 : ex + 4 + Math.round(pump*.56)
+  const hy = dash ? hip-6 : seated ? hip+2 : hip+3 - Math.abs(pump)*1.36 - Math.max(0,pump)*.5
+  arm(c,dx-6,dy+1,ex,ey,hx,hy,boss,true)
+  fist(hx,hy)
+  head(dx+2,dy-12,o,c)
+  const unit = 2*scale
+  if (!options.lift && !options.ghost && options.shadow !== false) {
     ctx.save()
-    const stride = Math.sign(dx) * Math.sin(time * 17) * walk
-    ctx.translate(dx + stride * 6, Math.min(0, stride * 5))
-    shape('M-7 -24L-6 -5L9 -5L10 -24Z', skin)
-    shape('M-10 -2L-9 -10Q8 -15 17 -6L18 0H-10Z', cloth)
-    shape('M-8 -4H15', null, 2, accent)
+    ctx.fillStyle = '#160e1da0'
+    ctx.fillRect(Math.round(x-19*unit),Math.round(y-2*unit),Math.round(38*unit),Math.round(3*unit))
+    ctx.fillRect(Math.round(x-13*unit),Math.round(y-3*unit),Math.round(26*unit),Math.round(5*unit))
     ctx.restore()
   }
-  ctx.translate(0, Math.sin(time * 3.2) * 1.4 - Math.abs(Math.sin(time * 17)) * walk * 2)
-  shape('M-30 -62Q-44 -60 -45 -36L-27 -30L-17 -54Z', cloth)
-  shape('M-45 -35Q-45 -19 -36 -23L-32 -22Q-24 -24 -29 -32Z', skin)
-  shape('M-32 -21L-29 -51Q-31 -71 -9 -73H16Q33 -70 32 -44L34 -21Q2 -15 -32 -21Z', cloth)
-  shape('M-27 -54L-14 -37L-20 -21L-29 -22Z', '#24192240', 0)
-  shape('M-15 -66L11 -38L17 -46L-1 -67ZM20 -68L-10 -37H1L29 -62Z', accent, 1.3)
-  shape('M-30 -43Q0 -37 32 -42L32 -34Q3 -29 -30 -35Z', ink)
-  shape('M11 -40L6 -23L13 -26L18 -39Z', accent, 1.5)
-  if (seated) {
-    shape('M-29 -19Q-33 -35 -16 -31Q-7 -29 -9 -17ZM5 -17Q3 -33 19 -31Q29 -29 26 -17Z', cloth)
-  }
-  // Веник вращается вокруг кисти.
-  ctx.save()
-  ctx.translate(39, -52)
-  if (broom) {
-    ctx.rotate(0.29 + swing * 1.12 + Math.sin(time * 2) * .05)
-    shape('M-3 12L-2 -49H2L3 12Z', '#dd9954')
-    shape('M-3 -22Q-29 -30 -17 -48Q-24 -62 -8 -61Q1 -82 12 -62Q28 -60 17 -44Q22 -30 3 -22Z', '#386b35')
-    shape('M-12 -42Q-19 -56 -7 -52L-2 -45Q-8 -64 1 -65Q9 -64 5 -47Q16 -61 16 -49Q16 -41 3 -38L1 -28Z', '#8dbe4c', 0)
-    shape('M0 -20V-48M0 -30L-10 -41M0 -36L9 -46', null, 1.4, '#264b31')
-    shape('M-5 -24H5V-18H-5Z', '#ffcd5b', 1.5)
-  }
-  ctx.restore()
-  shape('M21 -60Q30 -66 38 -55L42 -41Q32 -31 22 -38', cloth)
-  shape('M33 -43Q25 -55 35 -59Q48 -63 49 -53L46 -46Q41 -39 33 -43Z', skin)
-  // Лицо и головной убор.
-  shape('M-27 -93Q-31 -75 -18 -65Q2 -52 23 -66Q31 -73 27 -93Z', skin)
-  shape('M-27 -87Q-36 -91 -32 -79Q-30 -74 -23 -76', shadow)
-  shape('M-24 -89L-17 -71L-9 -70L-13 -87Z', boss ? '#d7b695' : '#553729', 0)
-  if (boss) {
-    shape('M-24 -81Q-13 -68 6 -73Q22 -69 27 -77Q34 -61 23 -52L24 -46L14 -48L7 -42L-1 -47L-9 -45L-10 -51Q-29 -59 -24 -81Z', '#eed5ae')
-    shape('M-21 -68L-4 -53L-5 -60L6 -48L14 -55L11 -49L6 -45L-1 -49L-7 -48L-9 -54Z', '#b39989', 0)
-    shape('M8 -76Q-2 -79 -14 -66Q-5 -64 8 -70Q22 -62 29 -68Q19 -79 8 -76Z', '#fff5d7', 1.4)
-  } else {
-    shape('M0 -67L15 -69', null, 2)
-  }
-  shape('M6 -80Q14 -83 17 -75Q10 -72 5 -75', shadow, 1.3)
-  const blink = time % 3.6 > 3.4 || (boss && seated)
-  shape(blink ? 'M-4 -80H3M17 -81H24' : 'M0 -82V-80M21 -83V-81', null, 3.4)
-  shape('M-9 -88L5 -84M16 -86L26 -90', null, 3.5)
-  shape('M-17 -77l4 -1M23 -77h3', null, 3.5, '#ed7654')
-  const felt = { wool: '#f3aa30', felt: '#9fe4ce', linen: '#f9e5b1' }[hat] || '#fbf0d4'
-  shape('M-8 -116Q-14 -131 -1 -128Q7 -126 0 -116Z', cloth)
-  shape('M-35 -88Q-25 -96 -22 -110Q-18 -120 -3 -120Q18 -122 23 -106L32 -94Q33 -88 24 -90Q0 -94 -26 -84Q-36 -79 -35 -88Z', felt)
-  shape('M-32 -86Q-18 -95 -11 -115L0 -118Q-4 -103 2 -96Z', '#b68f694f', 0)
-  shape('M-30 -90Q-7 -101 27 -95', null, 2.4, cloth)
-  shape('M-3 -116Q4 -112 4 -100', null, 1, '#b8976e')
-  shape('M12 -113L14 -109L18 -108L15 -105L16 -101L12 -103L8 -101L9 -105L6 -108L10 -109Z', cloth, 0)
-  ctx.restore()
+  paint(ctx,x,y,unit,flip)
+  return { x:x + (flip ? -1 : 1)*tip[0]*unit, y:y + tip[1]*unit }
 }

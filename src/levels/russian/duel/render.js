@@ -175,7 +175,14 @@ function fighter(c, actor, boss, time, hat, action) {
   const walk = boss ? actor.walk : Math.min(1, Math.abs(actor.vx) / 330)
   const dash = actor.dash > 0
   const scale = boss ? 1.22 : 1.02
-  const opts = { boss, time, hat, walk: h ? 0 : walk, flip: dir < 0, scale, swing, broom: !heavy }
+  const opts = {
+    boss, time, hat, walk, flip: dir < 0, scale, swing, hurt, lift:h,
+    gear: heavy ? 'heavy' : 'broom',
+    angle: action?.charging ? -1.02 + swing*.68 : -1.18 + swing*1.25,
+    strideFrame: x * dir / (11 * scale),
+    forward: boss || actor.vx * dir >= 0 ? 1 : -1,
+    dash: dash && actor.dash, dashDir: Math.sign(actor.vx) * dir,
+  }
   if (h) {
     c.fillStyle = '#231323ba'
     c.beginPath()
@@ -193,27 +200,17 @@ function fighter(c, actor, boss, time, hat, action) {
     }
     for (let n = 3; n > 0; n--) {
       c.globalAlpha = .46 / n
-      drawBather(c, n * behind * 32, 0, opts)
+      drawBather(c, n * behind * 32, 0, { ...opts, ghost: true })
     }
     c.globalAlpha = 1
   }
-  const lean = dash ? .34 * Math.sign(actor.vx) * dir : hurt > 0 ? -.18 : swing * .12 + (boss ? 0 : walk * .07)
-  c.rotate(lean * dir)
-  c.scale(1 + Math.max(0,hurt) * .49, 1 - Math.max(0,hurt) * .46)
-  drawBather(c, 0, 0, opts)
-  if (heavy) {
-    c.scale(dir, 1)
-    c.translate(39, -53)
-    c.rotate(action.charging ? -1.02 + swing * .68 : -1.18 + swing * 1.25)
-    drawProp(c, 'ladle', 37, 0)
-    if (action.charging) {
-      c.fillStyle = action.charge >= 1 ? mint : gold
-      for (let i = 0; i < 8; i++) {
-        const angle = i * Math.PI / 4 + time * 2
-        const radius = 45 - 25 * ((time * 2 + i * .37) % 1)
-        const size = 2 + Math.floor(action.charge * 5)
-        c.fillRect(60 + Math.cos(angle) * radius, Math.sin(angle) * radius, size, size)
-      }
+  const tip = drawBather(c, 0, 0, opts)
+  if (heavy && action.charging) {
+    c.fillStyle = action.charge >= 1 ? mint : gold
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4 + time * 2
+      const radius = 45 - 25 * ((time * 2 + i * .37) % 1)
+      c.fillRect(tip.x + Math.cos(angle) * radius, tip.y + Math.sin(angle) * radius, 4, 4)
     }
   }
   c.restore()

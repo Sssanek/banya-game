@@ -187,18 +187,18 @@ function drawHero(c, state, hat) {
   const { hero, time, trail, strike } = state
   const x = Math.round(hero.x), y = Math.round(floor - hero.h)
   const flip = x > 480
+  const dashDir = hero.dir * (flip ? -1 : 1)
   const swing = strike ? Math.max(0,1-strike.age/.31) : 0
   rect(c, '#160d1ca6',x-31,407,62,9)
   for (const e of trail) {
     c.globalAlpha = .43 * (1-e.age/.17)
-    drawBather(c, e.x, floor-e.h, { hat, flip, time, scale:.79, walk:1 })
+    drawBather(c, e.x, floor-e.h, { hat, flip, time, scale:.79, dash:.15, ghost:true, dashDir })
   }
   c.globalAlpha = 1
-  c.save()
-  c.translate(x,y)
-  c.rotate(hero.dash ? .37*hero.dir : hero.hurt ? Math.sin(hero.hurt*40)*.14 : 0)
-  drawBather(c,0,0,{hat,flip,time,walk:hero.walk,scale:.79,swing})
-  c.restore()
+  drawBather(c, x, y, {
+    hat, flip, time, walk:hero.walk, scale:.79, swing, lift:hero.h, hurt:hero.hurt, shadow:false,
+    strideFrame:x * (flip ? -1 : 1) / 9, dash:hero.dash, dashDir,
+  })
   rect(c,ink,x-29,416,58,10)
   rect(c,hero.cooldown ? '#609bb6' : mint,x-26,419,52*(1-hero.cooldown/.73),4)
   // Зарубки на торце доски отмечают края дистанции удара.

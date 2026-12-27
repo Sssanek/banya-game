@@ -44,7 +44,6 @@ function move(hero, dt, input, attack) {
   const { x, y } = dashing ? hero.dir : held
   const distance = dashing ? dashLength * Math.min(dt, hero.dash) / dashDuration : 280 * dt
   const step = distance / Math.max(1, Math.hypot(x, y))
-  hero.walk = Number(!!(x || y))
   hero.dash = Math.max(0, hero.dash - dt)
   hero.y = Math.max(232, Math.min(414, hero.y + y * step))
   const edge = 170 - (hero.y - 232) * 0.6
@@ -53,7 +52,7 @@ function move(hero, dt, input, attack) {
 }
 
 export function createPhase({ hat } = {}) {
-  const hero = { x: 480, y: 380, walk: 0, hurt: 0, dash: 0, cooldown: 0, tapWindow: 0, radius, dashLength }
+  const hero = { stride: 0, x: 480, y: 380, walk: 0, hurt: 0, dash: 0, cooldown: 0, tapWindow: 0, radius, dashLength }
   const boss = createBoss()
   const state = { time: 0, hero, boss, hat, drops: [], impacts: [], shot: 0 }
 
@@ -77,7 +76,13 @@ export function createPhase({ hat } = {}) {
     hero.hurt = Math.max(0, hero.hurt - dt)
     for (const effect of state.impacts) effect.age += dt
     state.impacts = state.impacts.filter(effect => effect.age < 0.55)
+    const oldX = hero.x, oldY = hero.y
     const action = move(hero, dt, input, boss.attack)
+    // Дистанция для анимации ног. Зажатая у края клавиша не даёт шага.
+    const distance = Math.hypot(hero.x - oldX, hero.y - oldY)
+    hero.walk = distance > 0
+    hero.travel = Math.sign(hero.x - oldX)
+    if (!hero.dash) hero.stride += distance * (hero.travel || 1) / (7 + (hero.y - 232) / 90)
     const burn = attack => strike(hit, 'player', heat[attack])
     updateBoss(boss, dt, hero, state.drops, burn)
     state.shot -= dt

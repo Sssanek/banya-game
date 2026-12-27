@@ -317,24 +317,23 @@ function drawBoss(c, { boss, time, impacts }) {
     c.ellipse(x, y, 48 - 0.26 * lift, 7, 0, 0, Math.PI * 2)
     c.fill()
   }
-  c.translate(snap(x), snap(y - lift))
-  c.scale(dir * 1.12, pulse ? 1.06 : 1.12)
-  c.rotate(swing * 0.09 + walk * (broom ? 0.22 : 0.1) - charge * 0.08)
-  drawBather(c, 0, 0, { time, boss: true, broom, swing, walk })
-  c.translate(39, -52)
-  if (bucket) {
-    if (!attack.released) drawProp(c, 'bucket', 22, -18 - charge * 27, -0.3 * charge)
-  } else if (!broom) {
-    c.rotate(-0.88 - charge * 0.48 + swing * 0.92 + Math.sin(time * 4) * 0.05)
-    drawProp(c, 'ladle', 37, 0)
-  } else c.rotate(-1.25)
+  const gear = bucket ? 'bucket' : broom ? 'broom' : 'ladle'
+  // Вынос руки начинается перед выпуском. Ведро до самого броска в руке.
+  const wind = attack && !bucket && !attack.released
+    ? Math.max(0, 1 - (attack.warning - attack.age) / .12) : 0
+  const tip = drawBather(c, snap(x), snap(y-lift), {
+    time, boss:true, gear, flip:dir < 0, scale:1.12, walk, lift,
+    charge:charge*(1-wind), swing:Math.max(swing, wind),
+    strideFrame:x * dir / 13, released:attack?.released, rush:broom, hurt:pulse ? .13 : 0,
+  })
+  c.translate(tip.x, tip.y)
   if (charge) {
     for (let i = 0; i < 9; i++) {
       const angle = time * 3 + i * 0.7
       const r = 43 - ((i * 3 + time * 8) % 9) * 3
       c.fillStyle = i % 2 ? gold : '#fff3ba'
       const size = 2 + snap(charge * 5)
-      c.fillRect(60 + snap(Math.cos(angle) * r), snap(Math.sin(angle) * r), size, size)
+      c.fillRect(snap(Math.cos(angle) * r), snap(Math.sin(angle) * r), size, size)
     }
   }
   c.restore()
@@ -342,15 +341,23 @@ function drawBoss(c, { boss, time, impacts }) {
 
 function drawHero(c, { hero, boss, time, hat, shot }) {
   const { x, y, walk, hurt, dash, dir, cooldown, radius } = hero
-  const scale = 0.52 + (y - 232) / 800
+  const scale = 0.625 + (y - 232) / 960
   const flip = x > boss.x
-  const options = { time, hat, walk, scale, flip, broom: false }
+  const facing = flip ? -1 : 1
+  const wind = Math.max(0, 1 - shot/.075)
+  const options = {
+    time, hat, walk, scale, flip, gear:'ladle', hurt, dash,
+    strideFrame:hero.stride * facing, forward:(hero.travel || facing) * facing,
+    dashDir:(dir?.x || facing) * facing, swing:Math.max(wind, (shot-.22)/.14),
+    charge:Math.max(0, 1-Math.abs(shot-.075)/.105),
+  }
   c.save()
   c.translate(snap(x), snap(y))
   if (dash) {
+    const ghost = { ...options, ghost:true }
     for (let i = 3; i > 0; i--) {
       c.globalAlpha = 0.42 / i
-      drawBather(c, -dir.x * 23 * i, 26 - dir.y * 23 * i, options)
+      drawBather(c, -dir.x * 23 * i, 26 - dir.y * 23 * i, ghost)
     }
     c.globalAlpha = 1
     c.save()
@@ -361,16 +368,7 @@ function drawHero(c, { hero, boss, time, hat, shot }) {
     }
     c.restore()
   }
-  c.save()
-  c.translate(0, 26)
-  c.rotate(dash ? 0.3 * dir.x : hurt * (flip ? 0.38 : -0.38))
-  drawBather(c, 0, 0, options)
-  c.scale(flip ? -scale : scale, scale)
-  c.translate(39, -52)
-  c.rotate(-1.1 + Math.max(0, shot - 0.22) * 5)
-  c.scale(0.7, 0.7)
-  drawProp(c, 'ladle', 36, 0)
-  c.restore()
+  drawBather(c, 0, 26, options)
   if (cooldown) {
     c.fillStyle = ink
     c.fillRect(-25, 30, 50, 7)
