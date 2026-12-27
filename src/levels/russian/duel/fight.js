@@ -1,5 +1,16 @@
 // Время в секундах, высота h отсчитывается от пола вверх.
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
+// Размеры и расстояния первой полки до проекции на экран.
+export const arenaWidth = 1152
+export const coalSpeed = 830
+export const dashDuration = .22
+export const dashSpeed = 1160
+export const nearWall = x => x < 180 || x > arenaWidth - 180
+export const roomBehind = (hero, boss) => hero.x < boss.x ? boss.x < arenaWidth - 145 : boss.x > 145
+const heroX = x => clamp(x, 48, arenaWidth - 48)
+const bossX = x => clamp(x, 68, arenaWidth - 68)
+const towardCenter = x => Math.sign(arenaWidth / 2 - x)
+
 const attacks = {
   light: { windup: 0.074, duration: 0.41, reach: 168, power: 0.36 },
   heavy: { windup: 0.21, duration: 0.78, reach: 201, power: 0.73 },
@@ -8,8 +19,8 @@ const attacks = {
 const bossPower = { swat: .89, sweep: 1.07, rush: 1.22, slam: 1.48, bucket: 1.36, coal: 1.02 }
 
 export function createDuel(random = Math.random) {
-  const hero = { x: 278, h: 0, vy: 0, vx: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }
-  const boss = { x: 685, h: 0, dir: -1, walk: 0, hurt: 0, swing: 0, strike: 0 }
+  const hero = { x: 334, h: 0, vy: 0, vx: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }
+  const boss = { x: 822, h: 0, dir: -1, walk: 0, hurt: 0, swing: 0, strike: 0 }
   const f = {
     hero, boss, time: 0, fx: [], freeze: 0,
     action: null, attack: null, prop: null, dust: [],
@@ -47,7 +58,7 @@ export function createDuel(random = Math.random) {
     boss.hurt = kind === 'light' ? 0.17 : 0.28
     const dir = -face()
     burst(kind, boss.x - dir * 37, 333 - boss.h, dir, damage)
-    boss.x = clamp(boss.x + dir * (kind === 'light' ? 9 : 31), 68, 892)
+    boss.x = bossX(boss.x + dir * (kind === 'light' ? 9 : 31))
   }
 
   // Запоминаем и быстрые нажатия во время короткого стоп-кадра при попадании.
@@ -57,9 +68,9 @@ export function createDuel(random = Math.random) {
     const shift = input.pressed('ShiftLeft') || input.pressed('ShiftRight')
     const doubleTap = pressed && tap === pressed && tapWindow > 0
     if ((shift || doubleTap) && hero.cooldown <= 0) {
-      const edge = hero.x < 180 || hero.x > 780
-      const room = face() < 0 ? boss.x < 815 : boss.x > 145
-      const auto = edge || !room ? Math.sign(480 - hero.x) : -face()
+      const edge = nearWall(hero.x)
+      const room = roomBehind(hero, boss)
+      const auto = edge || !room ? towardCenter(hero.x) : -face()
       dashBuffer = axis || pressed || auto || hero.dir
       tap = 0
     } else if (pressed) {
@@ -70,8 +81,8 @@ export function createDuel(random = Math.random) {
 
   function move(dt, axis) {
     if (dashBuffer) {
-      hero.dash = .22
-      hero.vx = 940 * dashBuffer
+      hero.dash = dashDuration
+      hero.vx = dashSpeed * dashBuffer
       vault = 0
       hero.cooldown = .73
       reaction = 'dash'
@@ -83,30 +94,34 @@ export function createDuel(random = Math.random) {
     if (!hero.h && jumpBuffer > 0 && hero.dash <= 0) {
       jumpBuffer = 0
       hero.vy = 800
-      const edge = hero.x < 180 || hero.x > 780
+      const edge = nearWall(hero.x)
       const close = gap() < 175
-      const room = face() < 0 ? boss.x < 815 : boss.x > 145
+      const room = roomBehind(hero, boss)
       // У стены достаточно одного прыжка. В середине можно самому выбрать сторону.
-      if (edge) vault = Math.sign(480 - hero.x)
+      if (edge) vault = towardCenter(hero.x)
       else if (close && !axis) vault = room ? -face() : face()
       else if (close && axis === -face() && room) vault = axis
-      if (vault) hero.vx = vault * 475
+      if (vault) hero.vx = vault * 600
       hurtGuard = Math.max(hurtGuard, .15)
     }
     if (hero.vy < 0) vault = 0
     if (hero.dash <= 0 && !vault && hero.hurt < 0.12) {
-      const speed = f.action?.kind === 'heavy' ? 187 : 404
-      hero.vx += clamp(axis * speed - hero.vx, -dt * 3300, dt * 3300)
+      const speed = f.action?.kind === 'heavy' ? 260 : 570
+      hero.vx += clamp(axis * speed - hero.vx, -dt * 5600, dt * 5600)
     }
-    const oldHeight = hero.h
     hero.h = Math.max(0, hero.h + hero.vy * dt - 975 * dt * dt)
     hero.vy = hero.h ? hero.vy - 1950 * dt : 0
     if (!hero.h) airUsed = false
-    hero.x = clamp(hero.x + hero.vx * dt, 48, 912)
-    if ((oldHeight && !hero.h) || (!hero.h && Math.abs(hero.vx) > 215 && !f.dust.some(d => d.age < 0.06))) {
-      f.dust.push({ x: hero.x, age: 0, dir: -Math.sign(hero.vx) })
-    }
-    hero.dir = -face()
+    hero.x = heroX(hero.x + hero.vx * dt)
+  }
+
+  // След остаётся под ногой при толчке и приземлении, у стены он гаснет.
+  function footprints(actor, oldX, oldHeight, dt) {
+    if (actor.h) return
+    const dx = actor.x - oldX
+    const stride = actor === boss ? .12 : .085
+    if (!oldHeight && (Math.abs(dx) <= 215 * dt || f.dust.some(d => d.actor === actor && d.age < stride))) return
+    f.dust.push({ actor, x:actor.x, age:0, dir:-Math.sign(dx) || -actor.dir })
   }
 
   function strike(dt, input, hit) {
@@ -165,10 +180,10 @@ export function createDuel(random = Math.random) {
 
   function throwProp() {
     const bucket = random() < 0.5
-    const dir = hero.x > 480 ? 1 : -1
+    const dir = hero.x > arenaWidth / 2 ? 1 : -1
     f.prop = {
       kind: bucket ? 'bucket' : 'coal', warning: bucket ? 0.59 : 0.47, age: 0,
-      x: bucket ? hero.x : dir > 0 ? 12 : 948, y: bucket ? 114 : 389, dir,
+      x: bucket ? hero.x : dir > 0 ? 12 : arenaWidth - 12, y: bucket ? 114 : 389, dir,
     }
     nextProp = 3.1 + random() * 3.2
     nextMove = bucket ? 1.15 : 1.66
@@ -186,9 +201,9 @@ export function createDuel(random = Math.random) {
       burst('hurt', p.x, 395, p.dir)
       if (Math.abs(hero.x - p.x) < 74 && hero.h < 51) damagePlayer(hit, p.kind, p.dir)
     } else {
-      p.x += dt * 690 * p.dir
+      p.x += dt * coalSpeed * p.dir
       if (Math.abs(hero.x - p.x) < 49 && hero.h < 46) damagePlayer(hit, p.kind, p.dir)
-      else if (p.x > -24 && p.x < 984) return
+      else if (p.x > -24 && p.x < arenaWidth + 24) return
     }
     f.prop = null
   }
@@ -198,9 +213,9 @@ export function createDuel(random = Math.random) {
     boss.swing = 0
     if (!f.attack) {
       boss.dir = face()
-      const stride = gap() > 126 ? 205 : 0
-      const speed = retreat > 0 ? -230 : stride
-      boss.x = clamp(boss.x + boss.dir * speed * dt, 68, 892)
+      const stride = gap() > 126 ? 310 : 0
+      const speed = retreat > 0 ? -340 : stride
+      boss.x = bossX(boss.x + boss.dir * speed * dt)
       nextMove -= dt
       if (nextMove <= 0 && !f.prop) {
         if (nextProp <= 0) return throwProp()
@@ -219,7 +234,7 @@ export function createDuel(random = Math.random) {
       boss.swing = -0.56 * t
       if (a.kind === 'slam') {
         boss.h = 160 * Math.sin(Math.PI * t)
-        boss.x = clamp(a.from + (a.target - dir * 90 - a.from) * t, 68, 892)
+        boss.x = bossX(a.from + (a.target - dir * 90 - a.from) * t)
       } else if (a.kind === 'rush') {
         const distance = Math.min(230, Math.max(0, Math.abs(a.from - a.target) - 91))
         boss.x = a.from + dir * distance * Math.max(0, (t - 0.68) / 0.32)
@@ -275,15 +290,18 @@ export function createDuel(random = Math.random) {
     retreat -= dt
     nextProp -= dt
     hurtGuard -= dt
+    const hx = hero.x, hh = hero.h, bx = boss.x, bh = boss.h
     move(dt, axis)
     opponent(dt, hit)
     // Можно перепрыгнуть соперника и ударить с другой стороны.
     if (hero.dash <= 0 && !vault && Math.abs(hero.h - boss.h) < 88 && gap() < 89) {
       const dir = face()
-      hero.x = clamp(boss.x + 89 * dir, 48, 912)
+      hero.x = heroX(boss.x + 89 * dir)
       boss.x = hero.x - 89 * dir
     }
     hero.dir = -face()
+    footprints(hero, hx, hh, dt)
+    footprints(boss, bx, bh, dt)
     if (hero.x < 186 && !hero.h) hit('player', .16 * dt)
     strike(dt, input, hit)
     flight(dt, hit)

@@ -2,6 +2,7 @@ import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from './impact.js'
 import { drawProp } from './props.js'
 import { drawAtmosphere } from './atmosphere.js'
+import { arenaWidth, coalSpeed, dashDuration, dashSpeed, nearWall, roomBehind } from './fight.js'
 
 const floor = 412
 const mint = '#aaffdc'
@@ -25,11 +26,11 @@ function caption(c, text, x, y, color, size = 15) {
 // Подсказка про прыжок появляется в момент, когда он спасёт от попадания.
 function dodge({ hero, boss, attack, prop }) {
   if (hero.h || hero.dash > 0) return
-  const corner = hero.x < 180 || hero.x > 780
+  const corner = nearWall(hero.x)
   if (prop?.kind === 'coal') {
     const dx = (hero.x - prop.x) * prop.dir
     if (dx < -49) return
-    const eta = Math.max(0, prop.warning - prop.age) + dx / 690
+    const eta = Math.max(0, prop.warning - prop.age) + dx / coalSpeed
     if (eta > .54) return ['', prop.dir > 0 ? 'УГОЛЬ СЛЕВА!' : 'УГОЛЬ СПРАВА!']
     return ['W', 'ПЕРЕПРЫГНИ УГОЛЬ']
   }
@@ -43,16 +44,16 @@ function dodge({ hero, boss, attack, prop }) {
   }
   if (corner) return hero.cooldown ? ['W', 'ПРЫЖОК В ЦЕНТР'] : ['SHIFT', 'В ЦЕНТР!']
   if (!attack || (hero.x - boss.x) * boss.dir < 0) return
-  const right = hero.x < boss.x
+  const room = roomBehind(hero, boss)
   if (attack.kind === 'rush') {
-    if (Math.abs(hero.x - boss.x) > 205 || hero.cooldown || (right ? boss.x >= 815 : boss.x <= 145)) {
+    if (Math.abs(hero.x - boss.x) > dashSpeed * dashDuration || hero.cooldown || !room) {
       if (attack.until > .54) return ['', 'ДЕД РАЗОГНАЛСЯ!']
       return ['W', 'ПРЫГАЙ!']
     }
     return ['SHIFT', 'СКВОЗЬ ДЕДА!']
   }
   if (attack.kind === 'slam') return
-  const canCross = Math.abs(hero.x - boss.x) < 175 && (right ? boss.x < 815 : boss.x > 145)
+  const canCross = Math.abs(hero.x - boss.x) < 175 && room
   return ['W', canCross ? 'ПРЫЖОК ЧЕРЕЗ ДЕДА' : 'ПРЫГАЙ!']
 }
 
@@ -112,12 +113,13 @@ function heatPopup(c, { x, y, dir, amount, age, crit, kind }, view) {
 
 // Камера слегка наезжает при сближении. Оба бойца остаются в кадре.
 function camera(c, f) {
+  const scale = 960 / arenaWidth
   const near = Math.max(0, 1 - Math.abs(f.hero.x - f.boss.x) / 550)
   const fx = f.fx.at(-1)
   const strength = fx?.crit ? 13 : fx?.kind === 'light' ? 4 : 9
   const shake = fx ? Math.max(0, 1 - fx.age / .22) ** 2 * strength : 0
   const zoom = 1.008 + .024 * near + shake * .003
-  const cx = (f.hero.x + f.boss.x) / 2
+  const cx = (f.hero.x + f.boss.x) / 2 * scale
   const focalX = (zoom - 1) * cx
   const dx = inRange(-focalX + shake * Math.cos((fx?.age ?? 0) * 116), (1-zoom)*960, 0)
   const dy = (1 - zoom) * 361 + shake * Math.sin(fx?.age * 152 || 0)
@@ -125,7 +127,12 @@ function camera(c, f) {
   c.scale(zoom, zoom)
   // Двигаем уже нарисованный фон вместе с камерой.
   c.drawImage(c.canvas, 0, 0, 960, 480)
-  return { zoom, dx, dy }
+  drawAtmosphere(c, f)
+  // Пол остаётся на месте. Бойцы, удары и опасные зоны меняют масштаб вместе.
+  const offset = floor * (1 - scale)
+  c.translate(0, offset)
+  c.scale(scale, scale)
+  return { zoom:zoom * scale, dx:Math.round(dx), dy:Math.round(dy) + zoom * offset }
 }
 
 function warning(c, x, half, progress) {
@@ -145,7 +152,7 @@ function hazard(c, p, time) {
     for (let i = 0; i < 16; i++) c.fillRect(p.x - 2, 90 + i * 20 + (time*125)%20, 4, 9)
     drawProp(c, p.kind, p.x, p.y, Math.sin(time * 17) * .27 + (t > 0 ? t * 9 : 0))
   } else {
-    const x = t < 0 ? (p.dir > 0 ? 69 : 891) : p.x
+    const x = t < 0 ? (p.dir > 0 ? 69 : arenaWidth - 69) : p.x
     c.fillStyle = '#ff8b3c'
     for (let i = 0; i < 12; i++) c.fillRect(x - p.dir * (i * 5), p.y + 7 * Math.sin(time*30 + i), 8, 5)
     drawProp(c, 'coal', x, p.y, t * 10 * p.dir)
@@ -195,7 +202,7 @@ function fighter(c, actor, boss, time, heat, hat, action, attack) {
   if (dash) {
     const behind = -Math.sign(actor.vx)
     for (let i = 0; i < 8; i++) {
-      const t = (1 - actor.dash / .22 + i * .39) % 1
+      const t = (1 - actor.dash / dashDuration + i * .39) % 1
       c.fillStyle = i % 2 ? '#6bf4cd82' : '#fff8cdad'
       c.fillRect(behind * (24 + 100 * t), -12 - i * 13, behind * (58 - 46 * t), i % 3 + 2)
     }
@@ -216,7 +223,6 @@ export function drawDuel(ctx, f, hat, heat = {}) {
   const { hero, boss, action, attack, time } = f
   ctx.save()
   const view = camera(ctx, f)
-  drawAtmosphere(ctx, f)
   ctx.fillStyle = '#ff784544'
   ctx.fillRect(0, 396, 186, 24)
   if (hero.x < 186 && !hero.h) caption(ctx, 'ЖАР!', hero.x, 245, '#ff8040')
@@ -229,10 +235,12 @@ export function drawDuel(ctx, f, hat, heat = {}) {
     }
   }
   for (const d of f.dust) {
-    ctx.fillStyle = '#fcd49a76'
-    for (let i = 0; i < 8; i++) {
-      const size = (1-d.age/.26) * (12 + i)
-      ctx.fillRect(d.x + d.dir * i * 39 * d.age, floor - d.age * (i%4)*47, size, size)
+    const t = d.age / .26
+    for (let i = 0; i < 6; i++) {
+      const size = (1-t) * (6 + i)
+      const height = t * (2-t) * (4 + (i*7)%23)
+      ctx.fillStyle = i % 2 ? '#fcd49a83' : '#ffecc15e'
+      ctx.fillRect(d.x + d.dir * (12 + i * 13 * t), floor - height, size * 1.6, size)
     }
   }
   trail(ctx, boss, 'light', '#ff8042')

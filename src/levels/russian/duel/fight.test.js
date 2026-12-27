@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createDuel } from './fight.js'
+import { arenaWidth, createDuel } from './fight.js'
 
 function duel(fps = 60) {
   const { state, update } = createDuel(() => 0.38)
@@ -21,6 +21,30 @@ function duel(fps = 60) {
   }
   return { state, hits, bossHeat, frame, until }
 }
+
+test('Бойцы разгоняются на широкой полке и успевают сблизиться при разной частоте кадров', () => {
+  for (const fps of [30, 60, 120]) {
+    const { state: { hero, boss }, frame } = duel(fps)
+    const start = hero.x, elder = boss.x
+    for (let i = 0; i < fps / 3; i++) frame('KeyD')
+    assert.ok(hero.x - start > 155 && hero.x - start < 175)
+    assert.ok(Math.abs(elder - boss.x - 310/3) < .01)
+    assert.equal(hero.vx, 570)
+    for (let i = 0; i < fps / 6; i++) frame('KeyA')
+    assert.ok(hero.vx < 0, 'Герой успел развернуться')
+  }
+})
+
+test('На правом краю новой полки попадает только дотянувшийся веник', () => {
+  for (const distance of [168, 169]) {
+    const { state, frame, hits } = duel()
+    state.hero.x = arenaWidth - 48
+    state.boss.x = state.hero.x - distance
+    state.attack = { kind:'swat', until:.5, windup:.5 }
+    for (let i = 0; i < 6; i++) frame('Space')
+    assert.deepEqual(hits, distance === 168 ? ['boss'] : [])
+  }
+})
 
 test('После прыжка герой возвращается на пол и перестаёт падать', () => {
   const { state: { hero }, frame, until } = duel()
@@ -89,7 +113,7 @@ for (const shift of ['ShiftLeft', 'ShiftRight']) {
     for (const fps of [30, 60, 120]) {
       for (const side of [1, -1]) {
         const { state: { hero, boss }, frame, until } = duel(fps)
-        hero.x = side === 1 ? 48 : 912
+        hero.x = side === 1 ? 48 : arenaWidth - 48
         boss.x = hero.x + side * 89
         frame(shift)
         assert.ok(hero.dash > 0)
@@ -108,7 +132,7 @@ for (const shift of ['ShiftLeft', 'ShiftRight']) {
 test('Shift учитывает удерживаемое направление и не повторяется от удержания', () => {
   for (const [key, dir] of [['KeyA', -1], ['ArrowRight', 1]]) {
     const { state: { hero }, update } = createDuel(() => .38)
-    hero.x = 480
+    hero.x = arenaWidth / 2
     let dashes = 0
     for (let i = 0; i < 60; i++) {
       const input = { down: code => code === key || code === 'ShiftLeft', pressed: code => !i && code === 'ShiftLeft' }
@@ -130,11 +154,11 @@ test('Ковш отражает падающее ведро и наносит о
 
 test('После приземления в углу бойцы не застревают друг в друге', () => {
   const { state, frame } = duel()
-  state.hero.x = 911
-  state.boss.x = 875
+  state.hero.x = arenaWidth - 49
+  state.boss.x = arenaWidth - 85
   frame()
   assert.ok(state.hero.x - state.boss.x > 75)
-  assert.ok(state.hero.x < 960)
+  assert.equal(state.hero.x, arenaWidth - 48)
 })
 
 test('Веник даёт разный жар, крит удваивает его, а цифра совпадает с попаданием', () => {
@@ -178,7 +202,7 @@ for (const key of ['KeyS', 'ArrowDown']) {
 
 for (const [side, edge, direction, key] of [
   ['левого', 48, 1, 'KeyD'],
-  ['правого', 912, -1, 'KeyA'],
+  ['правого', arenaWidth - 48, -1, 'KeyA'],
 ]) {
   for (const jump of [true, false]) {
     test(`${jump ? 'Прыжок без направления' : 'Двойное нажатие'} выводит из ${side} угла за спину деда`, () => {
