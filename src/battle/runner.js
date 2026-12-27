@@ -2,6 +2,7 @@ import './battle.css'
 import { sfx } from '../sound.js'
 import { playMusic, pauseMusic } from '../music.js'
 import { createBattle, stepBattle } from './index.js'
+import { createMeter } from './meters.js'
 import { drawBath } from '../art/bath.js'
 import { drawBather } from '../art/bather.js'
 import { drawWater } from '../profile/water.js'
@@ -24,16 +25,17 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       <header class="row spread">
         <button id="leave">← Лобби</button>
         <div class="phase-name"></div>
-        <button id="pause" disabled>Пауза · Esc</button>
+        <button id="pause" disabled>Пауза Esc</button>
       </header>
-      <div class="meters">
-        ${bars.map((id, i) => `<div class="${id}">
-          <div class="row spread"><strong>${i ? level.boss : 'Вы'}</strong><output></output></div>
-          <div class="heat"><div></div></div></div>`).join('')}
-      </div>
       <div class="scene">
         <canvas width="960" height="480" aria-label="Бой"></canvas>
         <div class="cover" hidden></div>
+      </div>
+      <div class="meters">
+        ${bars.map((id, i) => `<div class="${id}">
+          <canvas width="268" height="48" aria-hidden="true"></canvas>
+          <div class="reading"><strong>${i ? level.boss : 'Вы'}</strong><output aria-label="${i ? 'Жар деда' : 'Ваш жар'}"></output></div>
+        </div>`).join('')}
       </div>
       <p class="hint"></p>
       <div class="row spread footer">
@@ -44,18 +46,15 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       </div>
     </section>`
   const find = selector => root.querySelector(selector)
-  const ctx = find('canvas').getContext('2d')
+  const ctx = find('.scene canvas').getContext('2d')
   const cover = find('.cover')
   const supplies = [...root.querySelectorAll('[data-item]')].map(button => ({
     button, count: button.querySelector('span'),
   }))
-  const meters = bars.map(id => ({ id, label: find('.'+id+' output'), fill: find('.'+id+' .heat div') }))
+  const meters = bars.map(id => ({ id, draw: createMeter(find('.meters .'+id), id === 'boss') }))
 
-  function hud() {
-    for (const { id, label, fill } of meters) {
-      label.value = Math.floor(state[id]) + '%'
-      fill.style.width = state[id] + '%'
-    }
+  function hud(dt = 0) {
+    for (const { id, draw } of meters) draw(state[id], dt)
     supplies.forEach(({ button, count: label }, i) => {
       const count = gear.items[i].count()
       label.textContent = count
@@ -81,7 +80,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     paused = value
     pauseMusic(paused)
     cover.hidden = !paused
-    find('#pause').textContent = paused ? 'Продолжить' : 'Пауза · Esc'
+    find('#pause').textContent = paused ? 'В бой' : 'Пауза Esc'
     if (paused) {
       cover.innerHTML = '<h2>Пауза</h2><button class="primary">Продолжить</button>'
       cover.querySelector('button').onclick = () => pause(false)
@@ -147,7 +146,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     transition = skipIntro ? 0 : 1.65
     playMusic(state.phase, transition)
     if (!skipIntro) sfx('steam')
-    find('.phase-name').textContent = `${state.phase} / 3  ·  ${module.title}`
+    find('.phase-name').textContent = `${state.phase} / 3\n${module.title}`
     find('.hint').textContent = module.hint
     lastTime = performance.now()
     if (document.hidden) pause(true)
@@ -189,7 +188,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       ctx.restore()
       waterAge += dt
       drawWater(ctx, waterAge)
-      hud()
+      hud(dt)
       if (state.result) return end()
     }
     animation = requestAnimationFrame(frame)

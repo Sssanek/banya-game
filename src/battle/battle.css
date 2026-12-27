@@ -2,13 +2,30 @@
 .arena header,.meters,.arena .footer,.hint { position:absolute; z-index:1 }
 .arena header { inset:0 0 auto; padding: .7cqw 1cqw; background:linear-gradient(#140b14f2,#140b1477); height:5.5cqw }
 .arena button { font-size:1.15cqw; padding:.65cqw 1cqw; background:#1d1017b8 }
-.phase-name { font:1.15cqw/1.5 var(--pixel); max-width:22%; text-align:center }
-.meters { left:11%; right:11%; top:.8cqw; display:grid; grid-template-columns:1fr 1fr; gap:24cqw; pointer-events:none; font-size:1.28cqw }
-.meters output { font-variant-numeric:tabular-nums }
-.heat { position:relative; height:1.25cqw; background:#130e12; overflow:hidden; margin-top:.3cqw; outline:2px solid #fff5d766 }
-.heat div { height:100%; background:var(--mint) }
-.boss .heat div { background:#ff824e }
-.boss .heat::after { content:''; position:absolute; inset:0 33.333%; border-inline:2px solid #fff5d7aa }
+.arena header button {
+  font: .81cqw/1.4 var(--pixel); width:8.6cqw; padding:.68cqw 0; white-space:nowrap;
+  border:.15cqw solid #a56644; border-radius:0; color:#ffe4ad;
+  box-shadow: 0 .24cqw #110c18, inset 0 -.22cqw #40212a; background:#261523;
+}
+.phase-name {
+  position:absolute; left:50%; transform:translateX(-50%); width:21cqw;
+  font:1.06cqw/1.6 var(--pixel); text-align:center; text-shadow:0 .2cqw #140c1e;
+  white-space:pre-line;
+}
+.phase-name::first-line { color:#ffbc63; font-size:.96cqw }
+.meters {
+  left:10.25%; right:10.25%; top:.25cqw; display:flex; justify-content:space-between;
+  pointer-events:none; text-shadow:0 .21cqw #180a14, .14cqw .14cqw #180a14;
+}
+.meters > div { position:relative; width:27.91667cqw }
+.meters .boss canvas { transform:scaleX(-1) }
+.reading {
+  display:flex; align-items:baseline; justify-content:space-between;
+  position:absolute; top:.5cqw; left:4cqw; right:.53cqw;
+}
+.boss .reading { flex-direction:row-reverse; left:.53cqw; right:4cqw }
+.reading strong { font:1.15cqw/1 var(--pixel); color:#fff2c6; text-transform:uppercase }
+.reading output { font:1.57cqw/1 var(--pixel); letter-spacing:-.06cqw }
 .cover:not([hidden]) { position:absolute; inset:0; display:grid; place-items:center; align-content:center; gap:2cqw; background:#130e12bb }
 .cover h2 { font:3.4cqw var(--pixel) }
 .cover .primary { background:var(--gold) }
