@@ -1,5 +1,6 @@
 import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from './impact.js'
+import { drawSwing } from './swing.js'
 import { drawProp } from './props.js'
 import { drawAtmosphere } from './atmosphere.js'
 import { arenaWidth, coalSpeed, dashDuration, dashSpeed, nearWall, roomBehind } from './fight.js'
@@ -159,23 +160,6 @@ function hazard(c, p, time) {
   }
 }
 
-function trail(c, body, kind, color) {
-  if (body.swing < .06) return
-  c.save()
-  c.translate(body.x, floor - body.h - 52)
-  c.scale(body.dir, 1)
-  c.globalAlpha = Math.min(1, body.swing * 1.7)
-  const reach = kind === 'heavy' ? 151 : 128
-  for (let i = 0; i < 2; i++) {
-    c.beginPath()
-    c.arc(15, 0, reach - i * 14, -1.55, kind === 'air' ? .8 : .15)
-    c.lineWidth = i === 0 ? 7 : 3
-    c.strokeStyle = i === 0 ? color : '#fffdce'
-    c.stroke()
-  }
-  c.restore()
-}
-
 function fighter(c, actor, boss, time, heat, hat, action, attack) {
   const { x, h, dir, hurt, motion } = actor
   // К моменту контакта веник уже проходит дугу, а не прыгает из замаха.
@@ -217,6 +201,13 @@ function fighter(c, actor, boss, time, heat, hat, action, attack) {
     }
   }
   c.restore()
+  // След остаётся в точке взмаха, даже если боец уже развернулся или отскочил.
+  if (actor.swing <= 0) motion.trace = null
+  else {
+    const kind = boss ? actor.strikeKind : action.kind
+    motion.trace ??= { x:x+tip.x, y:floor-h+tip.y, dir }
+    drawSwing(c, motion.trace, kind, 1 - actor.swing, action?.charge)
+  }
 }
 
 export function drawDuel(ctx, f, hat, heat = {}) {
@@ -243,9 +234,7 @@ export function drawDuel(ctx, f, hat, heat = {}) {
       ctx.fillRect(d.x + d.dir * (12 + i * 13 * t), floor - height, size * 1.6, size)
     }
   }
-  trail(ctx, boss, 'light', '#ff8042')
   fighter(ctx, boss, true, time, heat.boss, null, null, attack)
-  trail(ctx, hero, action?.kind, mint)
   fighter(ctx, hero, false, time, heat.player, hat, action)
   if (hero.cooldown > 0 && hero.dash <= 0) {
     ctx.fillStyle = '#201124'

@@ -27,11 +27,43 @@ test('Бойцы разгоняются на широкой полке и усп
     const { state: { hero, boss }, frame } = duel(fps)
     const start = hero.x, elder = boss.x
     for (let i = 0; i < fps / 3; i++) frame('KeyD')
-    assert.ok(hero.x - start > 155 && hero.x - start < 175)
-    assert.ok(Math.abs(elder - boss.x - 310/3) < .01)
-    assert.equal(hero.vx, 570)
-    for (let i = 0; i < fps / 6; i++) frame('KeyA')
-    assert.ok(hero.vx < 0, 'Герой успел развернуться')
+    const scale = 960 / arenaWidth
+    const distance = (hero.x - start) * scale
+    assert.ok(distance > 129 && distance < 146)
+    assert.ok(Math.abs((elder - boss.x) * scale * 3 - 258.33) < .01)
+    assert.equal(hero.vx * scale, 475)
+    const turn = hero.x
+    frame('KeyA')
+    assert.ok(hero.x < turn, 'С первого кадра уходим от деда')
+    for (let i = 1; i < Math.ceil(fps * .05); i++) frame('KeyA')
+    assert.equal(hero.vx * scale, -475)
+  }
+})
+
+test('При перекрытии A и D побеждает последнее нажатие, а отпускание возвращает управление', () => {
+  for (const [left, right] of [['KeyA','KeyD'], ['ArrowRight','ArrowLeft']]) {
+    const { state: { hero }, update } = createDuel(() => .38)
+    let held = []
+    function frame(...keys) {
+      update(1 / 60, {
+        down: key => keys.includes(key),
+        pressed: key => keys.includes(key) && !held.includes(key),
+      }, () => {})
+      held = keys
+    }
+    for (let i = 0; i < 10; i++) frame(right)
+    const dir = Math.sign(hero.vx)
+    for (let i = 0; i < 5; i++) {
+      frame(left, right)
+      assert.equal(Math.sign(hero.vx), -dir)
+    }
+    frame(right)
+    assert.equal(Math.sign(hero.vx), dir)
+    assert.equal(hero.dash, 0)
+    frame()
+    frame()
+    frame()
+    assert.equal(hero.vx, 0)
   }
 })
 

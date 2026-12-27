@@ -1,5 +1,5 @@
 import { createPortrait } from '../portraits.js'
-import { followSteps, horizontal } from '../../../art/sprites/motion.js'
+import { followSteps } from '../../../art/sprites/motion.js'
 import { createDuel } from './fight.js'
 import { drawDuel } from './render.js'
 
@@ -18,7 +18,7 @@ export function createPhase({ hat, random } = {}) {
       const elapsed = state.time - before
       const { hero:player, boss:elder } = state
       const airborne = player.h && player.hurt <= 0 && Math.sign(player.vx)
-      hero(elapsed, player.dash ? Math.sign(player.vx) : horizontal(input) || airborne, 1.02)
+      hero(elapsed, player.dash ? Math.sign(player.vx) : player.axis || airborne, 1.02)
       const moving = elder.walk && !state.attack && elder.hurt <= 0
       boss(elapsed, moving ? Math.sign(elder.x - bossX) : elder.dir, 1.22)
       return result

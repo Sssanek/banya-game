@@ -1,10 +1,12 @@
 // Время в секундах, высота h отсчитывается от пола вверх.
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
 // Размеры и расстояния первой полки до проекции на экран.
-export const arenaWidth = 1152
-export const coalSpeed = 830
+export const arenaWidth = 1224
+// Сохраняем скорость на экране при отдалении камеры.
+const pace = arenaWidth / 1152
+export const coalSpeed = 830 * pace
 export const dashDuration = .22
-export const dashSpeed = 1160
+export const dashSpeed = 1160 * pace
 export const nearWall = x => x < 180 || x > arenaWidth - 180
 export const roomBehind = (hero, boss) => hero.x < boss.x ? boss.x < arenaWidth - 145 : boss.x > 145
 const heroX = x => clamp(x, 48, arenaWidth - 48)
@@ -19,8 +21,8 @@ const attacks = {
 const bossPower = { swat: .89, sweep: 1.07, rush: 1.22, slam: 1.48, bucket: 1.36, coal: 1.02 }
 
 export function createDuel(random = Math.random) {
-  const hero = { x: 334, h: 0, vy: 0, vx: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }
-  const boss = { x: 822, h: 0, dir: -1, walk: 0, hurt: 0, swing: 0, strike: 0 }
+  const hero = { x: 334 * pace, h: 0, vy: 0, vx: 0, axis: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }
+  const boss = { x: 822 * pace, h: 0, dir: -1, walk: 0, hurt: 0, swing: 0, strike: 0 }
   const f = {
     hero, boss, time: 0, fx: [], freeze: 0,
     action: null, attack: null, prop: null, dust: [],
@@ -62,16 +64,20 @@ export function createDuel(random = Math.random) {
   }
 
   // Запоминаем и быстрые нажатия во время короткого стоп-кадра при попадании.
-  function readDash(input, axis) {
+  function readDirection(input) {
+    const left = input.down('KeyA') || input.down('ArrowLeft')
+    const right = input.down('KeyD') || input.down('ArrowRight')
     const pressed = input.pressed('KeyA') || input.pressed('ArrowLeft') ? -1
       : input.pressed('KeyD') || input.pressed('ArrowRight') ? 1 : 0
+    // При перекате пальцев с A на D последнее нажатие сразу берёт управление.
+    hero.axis = left && right ? pressed || hero.axis : Number(right) - Number(left)
     const shift = input.pressed('ShiftLeft') || input.pressed('ShiftRight')
     const doubleTap = pressed && tap === pressed && tapWindow > 0
     if ((shift || doubleTap) && hero.cooldown <= 0) {
       const edge = nearWall(hero.x)
       const room = roomBehind(hero, boss)
       const auto = edge || !room ? towardCenter(hero.x) : -face()
-      dashBuffer = axis || pressed || auto || hero.dir
+      dashBuffer = hero.axis || pressed || auto || hero.dir
       tap = 0
     } else if (pressed) {
       tap = pressed
@@ -101,13 +107,16 @@ export function createDuel(random = Math.random) {
       if (edge) vault = towardCenter(hero.x)
       else if (close && !axis) vault = room ? -face() : face()
       else if (close && axis === -face() && room) vault = axis
-      if (vault) hero.vx = vault * 600
+      if (vault) hero.vx = vault * 600 * pace
       hurtGuard = Math.max(hurtGuard, .15)
     }
     if (hero.vy < 0) vault = 0
     if (hero.dash <= 0 && !vault && hero.hurt < 0.12) {
-      const speed = f.action?.kind === 'heavy' ? 260 : 570
-      hero.vx += clamp(axis * speed - hero.vx, -dt * 5600, dt * 5600)
+      const speed = (f.action?.kind === 'heavy' ? 260 : 570) * pace
+      // Разворот с опорой на другую ногу. Отбрасывание от удара сохраняем.
+      if (axis * hero.vx < 0 && hero.hurt <= 0) hero.vx = axis * Math.min(speed, Math.abs(hero.vx)) * .55
+      const step = dt * pace * (axis || hero.hurt > 0 ? 5600 : 14000)
+      hero.vx += clamp(axis * speed - hero.vx, -step, step)
     }
     hero.h = Math.max(0, hero.h + hero.vy * dt - 975 * dt * dt)
     hero.vy = hero.h ? hero.vy - 1950 * dt : 0
@@ -214,7 +223,7 @@ export function createDuel(random = Math.random) {
     if (!f.attack) {
       boss.dir = face()
       const stride = gap() > 126 ? 310 : 0
-      const speed = retreat > 0 ? -340 : stride
+      const speed = (retreat > 0 ? -340 : stride) * pace
       boss.x = bossX(boss.x + boss.dir * speed * dt)
       nextMove -= dt
       if (nextMove <= 0 && !f.prop) {
@@ -249,6 +258,7 @@ export function createDuel(random = Math.random) {
         else if (hero.h || hero.dash > 0) reaction = 'dodge'
         if (a.kind === 'slam' && !connects) burst('heavy', a.target, 407, dir)
         boss.strike = 0.26
+        boss.strikeKind = a.kind
         f.attack = null
         nextMove = 0.63 + random() * 0.56
         retreat = random() < .45 ? .21 + random() * .21 : 0
@@ -263,10 +273,7 @@ export function createDuel(random = Math.random) {
 
   function update(dt, input, hit) {
     reaction = undefined
-    const left = input.down('KeyA') || input.down('ArrowLeft')
-    const right = input.down('KeyD') || input.down('ArrowRight')
-    const axis = Number(right) - Number(left)
-    readDash(input, axis)
+    readDirection(input)
     for (const event of [...f.fx, ...f.dust]) event.age += dt
     f.fx = f.fx.filter(e => e.age < 0.55)
     f.dust = f.dust.filter(e => e.age < 0.26)
@@ -291,7 +298,7 @@ export function createDuel(random = Math.random) {
     nextProp -= dt
     hurtGuard -= dt
     const hx = hero.x, hh = hero.h, bx = boss.x, bh = boss.h
-    move(dt, axis)
+    move(dt, hero.axis)
     opponent(dt, hit)
     // Можно перепрыгнуть соперника и ударить с другой стороны.
     if (hero.dash <= 0 && !vault && Math.abs(hero.h - boss.h) < 88 && gap() < 89) {
