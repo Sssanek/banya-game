@@ -20,14 +20,22 @@ function keysAt(phase, seconds) {
   return turn >= 1.85 ? ['Space'] : []
 }
 
-test('Русская баня проходима без предметов и шапки при 30, 60 и 120 FPS', async () => {
+// Одна и та же запись должна встречать одни и те же броски и критические удары.
+function replayRandom(seed) {
+  return () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 2**32
+  }
+}
+
+for (const seed of [1, 42, 123]) test('Русская баня без предметов и шапки при 30, 60 и 120 FPS, запись ' + seed, async () => {
   for (const fps of [30, 60, 120]) {
     const battle = createBattle()
     const played = []
     for (const load of phases) {
       const phase = battle.phase
       // Фиксируем порядок атак для записи. Перемешивание проверяется в тестах финала.
-      const scene = (await load()).createPhase(phase === 3 ? { random: () => .99 } : {})
+      const scene = (await load()).createPhase({ random: phase === 3 ? () => .99 : replayRandom(seed) })
       let previous = []
       for (let frame = 0; frame < fps * 300 && !battle.result && battle.phase === phase; frame++) {
         const keys = keysAt(phase, frame / fps)

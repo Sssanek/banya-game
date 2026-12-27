@@ -105,7 +105,7 @@ test('ведро падает в отмеченную точку, повторн
   for (const fps of [20, 30, 60, 120]) {
     const buckets = result => result.burns.filter(h => h.t >= 3.3 && h.t < 6.8)
     const still = buckets(record(fps))
-    assert.deepEqual(still.map(h => h.amount), [3.5, 3.5])
+    assert.deepEqual(still.map(h => h.amount), [4.1, 4.1])
     assert.ok(Math.abs(still[0].t - 4.25) < 0.06)
     assert.ok(Math.abs(still[1].t - 5.85) < 0.06)
     const step = buckets(record(fps, t => t >= 3.55 && t < 4.05 ? 'KeyD' : null))
@@ -118,7 +118,7 @@ test('на поперечный налёт можно ответить шаго�
     const rush = result => result.burns.filter(h => h.t >= 8.95 && h.t < 11.6)
     const idle = rush(record(fps))
     assert.equal(idle.length, 1)
-    assert.equal(idle[0].amount, 4.2)
+    assert.equal(idle[0].amount, 4.9)
     assert.ok(idle[0].t > 10.1 && idle[0].t < 10.9)
     for (const [start, escape] of [['KeyW', 'KeyS'], ['KeyS', 'ArrowUp']]) {
       const result = record(fps, t => t < 1 ? start : t >= 9.3 && t < 9.8 ? escape : null)
@@ -131,8 +131,8 @@ test('автострельба догоняет деда с обоих краё�
   for (const key of ['KeyA', 'KeyD']) {
     const { shots, burns } = record(60, () => key)
     assert.ok(shots >= 63 && shots <= 67)
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 2.6), 'повторный веер')
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 2.4), 'повторная завеса')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 3), 'повторный веер')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 2.8), 'повторная завеса')
   }
 })
 

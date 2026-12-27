@@ -152,26 +152,6 @@ function drawSteam(ctx, arena, steam, hero) {
   ctx.restore()
 }
 
-function drawFan(c, { x, y, angles }, charge) {
-  c.save()
-  c.translate(x, y)
-  c.setLineDash([8, 8])
-  c.lineDashOffset = -snap(charge * 16)
-  c.lineWidth = 3
-  c.strokeStyle = '#ffbe66'
-  c.globalAlpha = 0.4 + charge * 0.45
-  for (const angle of angles) {
-    c.save()
-    c.rotate(angle)
-    c.beginPath()
-    c.moveTo(20, 0)
-    c.lineTo(72 + charge * 76, 0)
-    c.stroke()
-    c.restore()
-  }
-  c.restore()
-}
-
 function bucketFlight({ x, y, age, warning, release }, boss) {
   if (age < release || age >= warning) return null
   const t = (age - release) / (warning - release)
@@ -436,13 +416,12 @@ function impact(c, effect) {
 
 export function drawBarrage(c, state, heat = {}) {
   const { time, drops, boss, impacts } = state
-  const { attack, charge } = boss
+  const { attack } = boss
   const flight = attack?.kind === 'bucket' && bucketFlight(attack, boss)
   const arena = new Path2D('M178 178H782L950 458H10Z')
   drawBench(c, arena, time)
   drawAtmosphere(c, state)
   if (attack?.kind === 'steam') drawSteam(c, arena, attack, state.hero)
-  if (attack?.kind === 'fan' && !attack.released) drawFan(c, attack, charge)
   if (attack?.kind === 'bucket') bucketTarget(c, arena, attack, flight)
   if (attack?.kind === 'rush') rushLane(c, arena, boss, state.hero)
   drawBoss(c, state, heat.boss)
