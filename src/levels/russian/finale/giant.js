@@ -48,7 +48,7 @@ function robe(c, rage) {
   shape(c, rage ? '#ffcb55' : '#e88a42', [-30,73,36,15,40,19,-22,75])
 }
 
-function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
+function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat, jaw = 0) {
   const breath = a.kind === 'furnace' && a.age >= a.windup - .32 && a.age < a.open
   const grimace = recoil > .18 || exhausted
   const iris = Math.round((hero.x - 480) / 145)
@@ -67,7 +67,7 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
   box(c, gold, -2,-26,3,2)
   if (!exhausted) {
     c.save()
-    c.globalAlpha = strain * (.72 + .28*Math.sin(time*10))
+    c.globalAlpha *= strain * (.72 + .28*Math.sin(time*10))
     shape(c, boiling ? '#fff79b' : gold, [0,-33,3,-26,10,-25,4,-21,6,-15,0,-19,-6,-15,-4,-21,-10,-25,-3,-26])
     c.restore()
   }
@@ -113,15 +113,17 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
   })
   // Борода отстаёт от лица на один взмах.
   c.save()
-  c.translate(0, Math.round(Math.sin(time * 6) + (breath ? 3 : strain * (1 + Math.sin(time*10)))))
+  c.translate(0, jaw + Math.round(Math.sin(time * 6) + (breath ? 3 : strain * (1 + Math.sin(time*10)))))
   shape(c, ash, [-36,7,-29,12,-18,11,0,15,18,11,29,12,36,7,37,19,33,17,32,28,28,25,24,35,19,32,14,39,10,36,1,45,-8,39,-13,41,-21,33,-25,35,-31,25,-33,26,-37,16,-35,17], ink, 3)
   shape(c, amber, [-35,10,-31,14,-17,12,0,17,18,12,34,11,34,18,29,16,27,26,22,22,21,31,16,28,11,35,9,31,1,41,-3,37,-4,33,-8,36,-16,29,-16,34,-23,25,-25,30,-31,20,-33,20])
   shape(c, linen, [-29,16,-15,12,7,19,26,13,25,21,19,20,14,29,14,23,6,32,3,29,-1,37,-4,28,-6,32,-14,22,-13,28,-22,21,-25,24])
-  shape(c, ink, [-16,16,-10,12,10,12,16,16,9,breath?29:22,0,breath?31:24,-9,breath?29:22])
+  const lip = breath ? 29 : 22 + jaw
+  shape(c, ink, [-16,16,-10,12,10,12,16,16,9,lip,0,lip+2,-9,lip])
   if (breath) box(c, gold, -7,19,14,7)
   else if (!grimace) {
     shape(c, light, [-13,20,-6,15,7,15,13,20,8,21,0,19,-9,21])
     for (const x of [-7,0,7]) box(c, ash,x,17,1,3)
+    if (jaw) box(c, scarlet, -6,lip-2,12,3)
   }
   else box(c, '#ff7958',-7,20,13,2)
   c.restore()
@@ -133,6 +135,13 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
   shape(c, scarlet, [-8,6,-3,1,3,1,8,6,8,10,4,13,-5,13,-9,10], deep)
   shape(c, skin, [-7,6,-3,2,3,2,6,6,4,9,-6,9])
   box(c, linen,-4,4,5,2)
+}
+
+export function drawGiantPortrait(c, state, heat, jaw) {
+  c.translate(30, 30 - Math.round(jaw / 2))
+  c.scale(.72, .72)
+  c.lineJoin = 'bevel'
+  face(c, state, 0, false, heat, jaw)
 }
 
 function fist(c, lit) {

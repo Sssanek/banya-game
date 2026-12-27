@@ -94,7 +94,7 @@ function strain(x, y, boss, stage, closed, time) {
     const eye = x + (boss ? 15 + side*5 : 13 + side*4)
     const brow = boss ? face.d : face.h
     const weary = !boss && stage >= 4
-    const outer = weary ? 5 : stage === 1 ? 4 : 3
+    const outer = weary ? 5 : stage <= 1 ? 4 : 3
     const inner = weary ? 3 : stage >= 3 ? 5 : 4
     line(ink, 1, eye+2*side, y+outer, eye-2*side, y+inner)
     line(brow, 1, eye+2*side, y+outer-1, eye-2*side, y+inner-1)
@@ -133,14 +133,14 @@ function strain(x, y, boss, stage, closed, time) {
   }
 }
 
-export function head(x, y, { boss, hat, time, hurt, seated, heat }, cloth) {
+export function head(x, y, { boss, hat, time, hurt, seated, heat, focused, jaw }, cloth) {
   const stage = faceStage(heat)
   const dx = Math.round(x) - (boss ? 10 : 9)
   const dy = Math.round(y)-2 + (stage >= 4 && Math.sin(time*8) > 0 ? 1 : 0)
   stamp(boss ? elder : young, skin[stage], dx, dy)
   const blink = (time + (boss ? .73 : 0)) % 3.9 > 3.76
   const grin = seated && Math.sin(time*3 + (boss ? 2 : 0)) > .45
-  if (stage) strain(dx, dy, boss, stage, blink || hurt > .1, time)
+  if (stage || focused) strain(dx, dy, boss, stage, blink || hurt > .1, time)
   else for (const pos of boss ? [10,20] : [9,17]) {
     const eye = dx+pos
     if (blink || hurt > .1 || grin) {
@@ -150,6 +150,12 @@ export function head(x, y, { boss, hat, time, hurt, seated, heat }, cloth) {
       box(ink,eye,dy+5,2,3)
       box(face.w,eye,dy+5)
     }
+  }
+  if (jaw) {
+    const open = Math.ceil(jaw / 2)
+    box(ink, dx+11, dy+11, 7, 2+open)
+    box(face.w, dx+12, dy+11, 5)
+    box(face.p, dx+13, dy+11+open, 3)
   }
   const shades = !boss && felt[hat]
   const palette = { ...face, t: cloth.base, T: cloth.rim }

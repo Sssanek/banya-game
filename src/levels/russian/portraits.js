@@ -36,9 +36,8 @@ function portraitBase(ctx, boss, hat, skin, shadow) {
   ctx.restore()
 }
 
-export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
+export function drawPortrait(c, { boss, hat, heat, time, talking }) {
   const stage = faceStage(heat)
-  const angry = boss && shelf === 3
   const beat = Math.floor(time * 12)
   const breath = Math.sin(time * (stage === 5 ? 11 : 8))
   const jaw = talking ? [0, 2, 4, 1, 3][beat % 5] : stage >= 4 ? Math.round(2 + breath*2) : 0
@@ -54,7 +53,7 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
   c.beginPath()
   c.rect(0, 0, 60, 64)
   c.clip()
-  c.fillStyle = boss ? angry ? '#661c16' : '#873120' : stage >= 4 ? '#252136' : '#174e49'
+  c.fillStyle = boss ? '#873120' : stage >= 4 ? '#252136' : '#174e49'
   c.fillRect(0, 0, 60, 64)
   const slump = !boss && stage >= 4 ? (stage-3)*2 : 0
   c.translate(29, 106 + slump - Math.round(jaw * .45 + Math.sin(time * 4) * (stage ? 1 : .4)))
@@ -78,13 +77,13 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
 
   // Спокойный взгляд остаётся только в начале схватки.
   const blink = beat % 25 === 17
-  if (stage === 1 && !angry) {
+  if (stage === 1) {
     path(ink,'M-11 -84L-6 -88L4 -87L4 -85L-6 -86ZM15 -86L25 -88L24 -85L16 -83Z')
     if (boss) path('#fff1c1','M-12 -84L-6 -89L5 -88L-5 -87ZM15 -87L26 -89L24 -87L16 -85Z')
     path(ink,'M-6 -82H4V-80H-5ZM16 -82L24 -84V-82L17 -80Z')
     if (!blink) path(ink,'M-1 -81H3V-77H0ZM20 -82H23V-78H20Z')
-  } else if (stage || angry) {
-    const scowl = angry || (boss && stage >= 2) || stage === 3
+  } else if (stage) {
+    const scowl = (boss && stage >= 2) || stage === 3
     const spent = !boss && stage >= 4
     path(shadow,'M-11 -82L4 -81L5 -78L-3 -77ZM16 -83L25 -84L23 -79L18 -79Z')
     if (stage >= 2) path('#622635','M-6 -78L4 -78L0 -76ZM18 -78L25 -80L23 -77ZM-11 -80L-6 -79L-12 -78Z')
@@ -103,14 +102,9 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
     path(ink, spent || blink
       ? 'M-7 -81L4 -81L4 -79L-4 -79ZM16 -82L24 -83L22 -80L17 -80Z'
       : 'M-6 -83L5 -82L4 -78L-3 -79ZM16 -82L24 -85L23 -80L17 -79Z')
-    if (!blink || angry) {
+    if (!blink) {
       if (spent) path('#ffd394',stage === 5 ? 'M17 -81L21 -82L21 -80L18 -80Z' : 'M-3 -80H1V-79H-3ZM17 -81L21 -82L21 -80L18 -80Z')
-      else path(angry ? '#ffb436' : '#ffedc0','M-4 -82L2 -81L1 -79L-2 -80ZM17 -81L21 -83L20 -80L18 -80Z')
-    }
-    if (angry && stage === 5) {
-      path('#ff542a','M2 -81L-11 -83L-20 -86L-13 -81L0 -79ZM17 -82L31 -88L26 -82L18 -79Z')
-      path('#fff598','M2 -82L-11 -82L-1 -79L2 -79ZM17 -81L26 -84L19 -79L17 -79Z')
-      path('#ffd345','M12 -112L14 -108L17 -108L14 -105L15 -102L12 -104L9 -102L10 -106L7 -108L11 -108Z')
+      else path('#ffedc0','M-4 -82L2 -81L1 -79L-2 -80ZM17 -81L21 -83L20 -80L18 -80Z')
     }
   } else {
     path(boss ? '#fff5d7' : '#65352e',
@@ -135,9 +129,9 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
   path(ink,'M5 -76L9 -75L16 -76L14 -74L7 -74Z')
   const y = boss ? -66 : -69
   c.translate(0, y)
-  if (stage || angry) {
+  if (stage) {
     path(ink,stage === 1 ? 'M-4 -3L2 0L16 -1L14 1L0 2Z' : 'M-3 1L2 -1L14 -2L19 1L13 0L1 3Z')
-    if (jaw || stage >= 2 || angry) {
+    if (jaw || stage >= 2) {
       const open = jaw + (stage >= 4 ? 4 : 2)
       path(ink,`M-1 0L14 -1L18 1L15 ${open}L3 ${open+1}Z`)
       path('#ffe2b1','M1 0L14 -1L16 1L11 1L10 2L2 2Z')

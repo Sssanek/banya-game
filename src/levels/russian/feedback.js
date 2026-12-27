@@ -59,7 +59,7 @@ export function withFeedback(scene, shelf, hat) {
     draw(ctx, heat) {
       scene.draw(ctx, heat)
       drawCombo(ctx, combo.state)
-      drawDialogue(ctx, dialogue.current, hat, shelf, heat)
+      drawDialogue(ctx, dialogue.current, hat, heat, scene.drawPortrait)
     },
   }
 }

@@ -58,7 +58,7 @@ export function createDialogue(shelf, random = Math.random) {
   return { update, get current() { return current } }
 }
 
-export function drawDialogue(ctx, line, hat, shelf, heat) {
+export function drawDialogue(ctx, line, hat, heat, portrait = drawPortrait) {
   if (!line) return
   const { age, duration, rows, printed } = line
   const boss = line.speaker === 'boss'
@@ -75,8 +75,8 @@ export function drawDialogue(ctx, line, hat, shelf, heat) {
   ctx.fillRect(4, 72, 294, 3)
   ctx.save()
   ctx.translate(4, 4)
-  drawPortrait(ctx, {
-    boss, hat, shelf, heat: (boss ? heat?.boss : heat?.player) ?? 0,
+  portrait(ctx, {
+    boss, hat, heat: (boss ? heat?.boss : heat?.player) ?? 0,
     time: age, talking: line.printed < line.letters.length,
   })
   ctx.restore()

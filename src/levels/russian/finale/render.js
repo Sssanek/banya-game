@@ -1,7 +1,7 @@
 import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from '../duel/impact.js'
 import { drawInferno, drawDeck, drawEmbers } from './inferno.js'
-import { drawGiant } from './giant.js'
+import { drawGiant, drawGiantPortrait } from './giant.js'
 import { clamp, inZone, inReach, reach, sweepX } from './fight.js'
 
 const floor = 413, mint = '#6fffe1', ink = '#1b1023', gold = '#ffcd52', cream = '#fff6c9'
@@ -10,6 +10,28 @@ const snap = x => Math.round(x / 3) * 3
 function rect(c, color, x, y, w, h) {
   c.fillStyle = color
   c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+}
+
+// В репликах те же лица, что на арене. Огонь и взгляд деда живут по времени боя.
+export function drawFinalPortrait(c, state, { boss, heat, hat, time, talking }) {
+  const jaw = talking ? [0, 2, 4, 1, 3][Math.floor(time * 12) % 5] : 0
+  c.save()
+  c.beginPath()
+  c.rect(0, 0, 60, 64)
+  c.clip()
+  rect(c, boss ? '#64152a' : '#123540', 0, 0, 60, 64)
+  for (let i = 0; i < 12; i++) {
+    const h = 11 + 6*Math.sin(state.time*9+i*3) + 4*Math.sin(state.time*13+i)
+    rect(c, '#ce3024', 5*i, 64-h, 5, 24)
+    rect(c, '#ff9a3d', 5*i, 70-h, 5, 24)
+    rect(c, gold, 5*i, 56-(i*17+state.time*22)%52, 1, 2)
+  }
+  if (boss) drawGiantPortrait(c, state, heat, jaw)
+  else drawBather(c, 23, 145 - Math.round(jaw/2), {
+    time:state.time, heat, hat, focused:true, portrait:true, jaw,
+    broom:false, shadow:false, hurt:state.hero.hurt,
+  })
+  c.restore()
 }
 
 function label(c, text, x, y, color, size = 16) {
@@ -200,7 +222,7 @@ function drawHero(c, state, hat, heat) {
   c.globalAlpha = 1
   drawBather(c, x, y, {
     ...hero.motion, hat, heat, flip:facing < 0, time, scale:.79, swing, aim, lift:hero.h,
-    hurt:hero.hurt, shadow:false, dash:hero.dash,
+    hurt:hero.hurt, shadow:false, dash:hero.dash, focused:true,
   })
   rect(c,ink,x-29,416,58,10)
   rect(c,hero.cooldown ? '#609bb6' : mint,x-26,419,52*(1-hero.cooldown/.73),4)

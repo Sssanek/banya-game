@@ -202,6 +202,6 @@ export function drawBather(ctx, x, y, options = {}) {
     ctx.fillRect(Math.round(x-13*unit),Math.round(y-3*unit),Math.round(26*unit),Math.round(5*unit))
     ctx.restore()
   }
-  paint(ctx,x,y,unit,flip,boss)
+  paint(ctx,x,y,unit,flip,boss,options.portrait)
   return { x:x + (flip ? -1 : 1)*tip[0]*unit, y:y + tip[1]*unit }
 }

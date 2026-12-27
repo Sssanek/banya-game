@@ -69,8 +69,8 @@ export function stamp(rows, palette, x, y) {
   }
 }
 
-export function paint(ctx, x, y, scale, flip, boss) {
-  const id = boss ? 1 : 0
+export function paint(ctx, x, y, scale, flip, boss, portrait) {
+  const id = portrait ? 2 : boss ? 1 : 0
   const { canvas, image, context, out } = surfaces[id] ??= surface()
   for (let i = 0; i < pixels.length; i++) {
     out[i] = pixels[i] || (pixels[i-1] || pixels[i+1] || pixels[i-width] || pixels[i+width] ? ink : 0)

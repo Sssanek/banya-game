@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCombo, withFeedback } from './feedback.js'
-import { createDialogue } from './dialogue.js'
+import { createDialogue, drawDialogue } from './dialogue.js'
+import { createPhase as createFinale } from './finale/index.js'
 import { lines } from './lines.js'
 
 test('Серия суммирует попадания, хранит последние десять и обрывается от удара', () => {
@@ -57,6 +58,25 @@ test('На каждой полке оба персонажа успевают д
     }
     assert.deepEqual(speakers, ['hero', 'boss'])
     assert.equal(dialogue.current, null)
+  }
+})
+
+test('В финале и первая реплика, и ответ используют лица полки и жар говорящего', () => {
+  assert.equal(typeof createFinale().drawPortrait, 'function')
+  const ctx = { save() {}, restore() {}, translate() {}, fillRect() {}, fillText() {} }
+  const heat = { player: 12, boss: 94 }
+  for (const start of [0, .15]) {
+    const dialogue = createDialogue(3, () => start)
+    dialogue.update(.35)
+    const speakers = []
+    for (let i = 0; i < 2; i++) {
+      drawDialogue(ctx, dialogue.current, 'felt', heat, (_, speaker) => {
+        speakers.push([speaker.boss, speaker.heat, speaker.hat])
+      })
+      dialogue.update(dialogue.current.duration)
+    }
+    const hero = [false, 12, 'felt'], boss = [true, 94, 'felt']
+    assert.deepEqual(speakers, start ? [boss, hero] : [hero, boss])
   }
 })
 

@@ -27,8 +27,10 @@ test('Отложенная отрисовка сохраняет обоих бо
   for (const seated of [true, false]) {
     const order = [!seated, seated]
     for (const boss of order) drawBather(ctx, 0, 0, { boss, seated, broom: !seated })
-    const [first, second] = sources.splice(0)
+    drawBather(ctx, 0, 0, { focused:true, portrait:true, jaw:4, heat:90 })
+    const [first, second, portrait] = sources.splice(0)
     assert.ok(first !== second, 'Общий холст перезаписывает первого бойца')
+    assert.ok(portrait !== first && portrait !== second, 'Реплика перезаписывает спрайт на арене')
     assert.notDeepEqual(first.image.data, second.image.data)
   }
 })
