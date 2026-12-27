@@ -202,6 +202,18 @@ export function runBattle(root, { level, gear, phase, practice, settings, leave,
   }
 
   const options = { signal: controls.signal }
+  // Удар начинается только на самой арене. Быстрый клик между кадрами
+  // остаётся в tapped, а отпускание за пределами холста завершает серию.
+  ctx.canvas.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary || !game || paused || transition || state.result) return
+    e.preventDefault()
+    ctx.canvas.setPointerCapture(e.pointerId)
+    held.add('MouseLeft')
+    tapped.add('MouseLeft')
+  }, options)
+  const release = () => held.delete('MouseLeft')
+  ctx.canvas.addEventListener('pointerup', release, options)
+  ctx.canvas.addEventListener('lostpointercapture', release, options)
   window.addEventListener('keydown', e => {
     if (e.code === 'Escape' && !e.repeat) return pause(!paused)
     if (!buttonKeys.includes(e.code) || paused || !game) return

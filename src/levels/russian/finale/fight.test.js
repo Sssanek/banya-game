@@ -24,7 +24,7 @@ function fight(fps = 60) {
     if (dodge) {
       if (a.kind === 'wave') {
         wait(a.windup - .3)
-        frame('KeyW')
+        frame('Space')
       } else {
         // Через руку рывок делаем чуть до встречи. Для круга и печи хватит рывка при замахе.
         const crossing = .5 + a.dir * (state.hero.x - 480) / 1160
@@ -39,21 +39,51 @@ function fight(fps = 60) {
       frame(state.hero.x < 280 ? 'KeyD' : 'KeyA')
     }
     wait(a.open + reaction)
-    frame('Space')
+    frame('MouseLeft')
     frame()
-    frame('Space')
+    frame('MouseLeft')
     wait(a.duration)
     return { a, hits }
   }
 }
 
+test('Пробел, W и стрелка вверх запускают прыжок без удара', () => {
+  for (const jump of ['Space', 'KeyW', 'ArrowUp']) {
+    const { state, update } = createFinale()
+    const hits = []
+    for (let i = 0; i < 60; i++) {
+      update(1/60, {
+        down: key => key === jump,
+        pressed: key => key === jump && i === 0,
+      }, target => hits.push(target))
+      if (!i) assert.ok(state.hero.h > 0, jump)
+      assert.equal(state.strike, null, jump)
+    }
+    assert.equal(state.hero.h, 0, jump)
+    assert.deepEqual(hits, [], jump)
+  }
+})
+
+test('Короткий клик ЛКМ между кадрами даёт ровно один удар и не вызывает прыжок', () => {
+  const { state, update } = createFinale()
+  const hits = []
+  for (let i = 0; i < 60; i++) {
+    update(1/60, {
+      down: () => false,
+      pressed: key => key === 'MouseLeft' && i === 0,
+    }, (target, amount, info) => hits.push([target, info.kind]))
+    assert.equal(state.hero.h, 0)
+  }
+  assert.deepEqual(hits, [['boss', 'light']])
+})
+
 test('На краях арены веник не достаёт деда. В пределах плеч удар проходит сразу', () => {
   for (const x of [52, 279, 280, 320, 480, 680, 681, 908]) {
     const { state, update } = createFinale()
     state.hero.x = x
-    const space = key => key === 'Space'
+    const click = key => key === 'MouseLeft'
     const hits = []
-    update(1/60, { down: space, pressed: space }, target => hits.push(target))
+    update(1/60, { down: click, pressed: click }, target => hits.push(target))
     const near = x >= 280 && x <= 680
     assert.deepEqual(hits, near ? ['boss'] : [], 'позиция ' + x)
     assert.equal(!!state.strike.miss, !near)
@@ -72,11 +102,11 @@ test('Промах издали не тратит контрудар. Можно
     previous = key
   }
   for (let i = 0; i < 94; i++) frame(i < 36 ? 'KeyA' : null)
-  frame('Space')
+  frame('MouseLeft')
   assert.equal(state.strike.miss, true)
   assert.ok(!state.attack.answered)
   for (let i = 0; i < 37; i++) frame('KeyD')
-  frame('Space')
+  frame('MouseLeft')
   assert.deepEqual(hits, [['boss', 'parry']])
 })
 
@@ -91,13 +121,13 @@ test('После пропущенного удара игрок получает
   }
 })
 
-test('Пробел с первого кадра даёт серию, чистый уход усиливает один взмах даже при удержании', () => {
+test('Удержание ЛКМ даёт серию, чистый уход усиливает один взмах', () => {
   const { state, update } = createFinale()
   const hits = []
   for (let i = 0; i < 150; i++) {
     update(1/60, {
-      down: key => key === 'Space',
-      pressed: key => (key === 'Space' && i === 0) || (key === 'ShiftRight' && i === 25),
+      down: key => key === 'MouseLeft',
+      pressed: key => (key === 'MouseLeft' && i === 0) || (key === 'ShiftRight' && i === 25),
     }, (target, amount, info) => hits.push({ target, amount, ...info, time: state.time }))
   }
   assert.ok(hits[0].time < .02)
@@ -107,7 +137,7 @@ test('Пробел с первого кадра даёт серию, чисты�
   assert.equal(hits[3].crit, false)
 })
 
-test('Ранний ответ сильнее обычного, повторный пробел не даёт второго удара', () => {
+test('Ранний ответ сильнее обычного, повторный клик не даёт второго удара', () => {
   const early = fight()({ reaction: .18 }).hits
   const late = fight()({ reaction: .35 }).hits
   assert.deepEqual(early.map(hit => hit.crit), [true])

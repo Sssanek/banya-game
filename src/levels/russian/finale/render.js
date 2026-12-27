@@ -149,12 +149,12 @@ function prompt(c, { attack:a, hero, strike }) {
     if (!tooFar || !strike?.miss) return
     text = approach
   } else if (a.ready) {
-    text = tooFar ? approach : 'ПРОБЕЛ  КОНТРА!'
+    text = tooFar ? approach : 'ЛКМ  КОНТРА!'
     color = mint
     fraction = (a.duration-a.age)/(a.duration-a.open)
   } else if (a.kind === 'wave') {
     if (hero.h > 54) return
-    text = t > .51 ? 'ОГНЕННЫЙ ПОЛ!' : 'W  ПРЫГАЙ!'
+    text = t > .51 ? 'ОГНЕННЫЙ ПОЛ!' : 'ПРОБЕЛ  ПРЫГАЙ!'
   } else if (a.kind === 'sweep') {
     const dist = (hero.x-sweepX(a))*a.dir
     if (dist < -70 || hero.dash || hero.h > 96) return

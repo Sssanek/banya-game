@@ -62,7 +62,7 @@ export function createFinale(random = Math.random) {
     tapTime -= dt
     hero.cooldown = Math.max(0, hero.cooldown - dt)
     hero.hurt = Math.max(0, hero.hurt - dt)
-    jump = input.pressed('KeyW') || input.pressed('ArrowUp') ? .12 : jump - dt
+    jump = input.pressed('Space') || input.pressed('KeyW') || input.pressed('ArrowUp') ? .12 : jump - dt
     const shift = input.pressed('ShiftLeft') || input.pressed('ShiftRight')
     const dash = !hero.cooldown && (shift || (press && tap === press && tapTime > 0))
     if (dash) {
@@ -105,9 +105,9 @@ export function createFinale(random = Math.random) {
   function attackBoss(dt, input, hit) {
     const a = state.attack
     cooldown = Math.max(0, cooldown - dt)
-    pressTime = input.pressed('Space') ? .11 : pressTime - dt
+    pressTime = input.pressed('MouseLeft') ? .11 : pressTime - dt
     const manual = pressTime > 0
-    if (!manual && !input.down('Space')) return
+    if (!manual && !input.down('MouseLeft')) return
     const counter = a.ready && !a.answered
     // Новое нажатие в окне ответа перебивает откат обычного взмаха.
     if (cooldown && !(counter && manual)) return

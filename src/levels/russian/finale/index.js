@@ -5,7 +5,7 @@ import { drawFinale } from './render.js'
 import { drawGiantPortrait } from './giant.js'
 
 export const title = 'Последний пар'
-export const hint = 'A/D бег · W прыжок · Shift рывок · Подойди к деду и держи пробел · В ответ — крит'
+export const hint = 'A/D бег · Пробел прыжок · Shift рывок · ЛКМ удар вблизи · Зажми для серии'
 export const pixelSize = 1
 
 export function createPhase({ hat, random } = {}) {

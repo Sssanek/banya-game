@@ -5,7 +5,7 @@ import { phases } from '../src/levels/russian/index.js'
 
 // Запись действий игрока в секундах от начала каждой полки.
 function keysAt(phase, seconds) {
-  if (phase === 1) return [seconds % 2.4 < 1.95 ? 'KeyD' : 'KeyA', 'Space']
+  if (phase === 1) return [seconds % 2.4 < 1.95 ? 'KeyD' : 'KeyA', 'MouseLeft']
   if (phase === 2) {
     // Дед пересекает полок три раза. Уходим вверх и возвращаемся после налёта.
     for (const start of [9.3, 20.9, 33.2]) {
@@ -24,8 +24,8 @@ function keysAt(phase, seconds) {
   const attack = Math.floor(elapsed / bar) % 4
   const turn = (elapsed % bar) * 60 / 140 + (fast ? .18 : 0)
   const dodge = [.6, 1, .6, 1.1][attack]
-  if (turn >= dodge && turn < dodge + .08) return [attack === 1 ? 'KeyW' : 'ShiftLeft']
-  return turn >= 1.85 ? ['Space'] : []
+  if (turn >= dodge && turn < dodge + .08) return [attack === 1 ? 'Space' : 'ShiftLeft']
+  return turn >= 1.85 ? ['MouseLeft'] : []
 }
 
 // Одна и та же запись должна встречать одни и те же броски и критические удары.

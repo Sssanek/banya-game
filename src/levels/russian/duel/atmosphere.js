@@ -1,3 +1,6 @@
+import { arenaWidth } from './fight.js'
+import { platforms } from './platforms.js'
+
 const snap = n => Math.round(n / 4) * 4
 
 function box(c, color, x, y, w, h) {
@@ -28,36 +31,33 @@ function owl(c, time) {
   c.restore()
 }
 
-// Деревянная кадка у правой стены. Ковш покачивается на поверхности.
+// Кадка накрыта доской. Ковш висит на крюке у верхнего обруча.
 function tub(c, t) {
-  const bob = snap(3 * Math.sin(2.6 * t))
-  box(c, '#140d19aa', 810, 392, 150, 12)
+  box(c, '#140d19aa', 814, 392, 132, 12)
   box(c, '#261523', 824, 318, 112, 78)
-  box(c, '#261523', 816, 314, 128, 28)
-  box(c, '#844632', 824, 310, 112, 28)
-  box(c, '#b27343', 832, 306, 96, 4)
-  box(c, '#244252', 828, 316, 104, 14)
-  box(c, '#588286', 836, 322, 86, 8)
-  for (let i = 0; i < 8; i++) {
-    box(c, '#4b2521', 884 + 4 * i, 322 + bob - 6 * i, 12, 12)
-    box(c, '#c18048', 884 + 4 * i, 322 + bob - 6 * i, 8, 6)
-  }
-  box(c, '#763d26', 862, 319 + bob, 32, 11)
-  box(c, '#cd9154', 866, 316 + bob, 24, 4)
-  box(c, '#96bbad', 840 + bob, 324, 16, 3)
-  box(c, '#96bbad', 896 - bob, 326, 20, 2)
+  box(c, '#261523', 816, 317, 128, 24)
   for (let i = 0; i < 7; i++) {
     const x = 826 + i * 16
-    box(c, i < 4 ? '#86462e' : '#582c26', x, 334, 14, 56)
-    box(c, i < 4 ? '#b2673a' : '#87412c', x, 334, 4, 56)
+    box(c, i < 4 ? '#86462e' : '#582c26', x, 321, 14, 69)
+    box(c, i < 4 ? '#b2673a' : '#87412c', x, 321, 4, 69)
   }
-  box(c, '#bb7443', 822, 330, 116, 6)
-  for (const y of [346, 374]) {
+  for (const y of [331, 374]) {
     box(c, '#271e2a', 820, y, 120, 12)
     box(c, '#595360', 820, y, 120, 7)
     box(c, '#938071', 838, y, 24, 4)
     box(c, '#c4a16c', 850, y + 3, 4, 4)
   }
+  const lean = Math.round(2 * Math.sin(t * 2.4))
+  for (let i = 0; i < 7; i++) {
+    const x = 898 - 3 * i + Math.round(lean * i / 6)
+    box(c, '#421f23', x, 330 + i * 6, 10, 10)
+    box(c, '#cf8540', x + 2, 330 + i * 6, 5, 6)
+  }
+  box(c, '#ffcb68', 900, 331, 5, 4)
+  box(c, '#3e1a20', 864 + lean, 364, 33, 12)
+  box(c, '#7b3926', 868 + lean, 368, 25, 12)
+  box(c, '#d58845', 867 + lean, 366, 27, 8)
+  box(c, '#efbc70', 867 + lean, 366, 21, 3)
 }
 
 function drip(c, x, phase) {
@@ -79,9 +79,167 @@ function drip(c, x, phase) {
   }
 }
 
+// Спилы в поленнице. По краям видна кора, в середине годичные кольца.
+function woodpile(c) {
+  function ring(x, y, r, color) {
+    const edge = Math.round(r / 3)
+    const inner = 2 * (r - edge)
+    box(c, color, x - r, y - r + edge, 2 * r, inner)
+    box(c, color, x - r + edge, y - r, inner, 2 * r)
+  }
+  box(c, '#200f1c99', 148, 384, 152, 12)
+  for (let row = 0; row < 3; row++) {
+    const y = 376 - row * 26
+    for (let i = 3 - row; i >= 0; i--) {
+      const x = 170 + i * 30 + row * 14
+      box(c, '#261623', x, y - 18, 30, 28)
+      box(c, '#5e3028', x + 2, y - 16, 24, 12)
+      box(c, '#a35b36', x + 4, y - 16, 18, 3)
+      box(c, '#381d23', x + 12, y - 8, 12, 4)
+      ring(x, y, 15, '#311924')
+      ring(x, y, 12, i % 2 ? '#a85633' : '#c2743d')
+      ring(x, y, 9, '#87402a')
+      ring(x, y, 7, '#c17842')
+      ring(x, y, 4, '#914128')
+      box(c, '#ffc37590', x - 8, y - 10, 8, 3)
+      const crack = (row + i) % 2 ? -1 : 1
+      box(c, '#5d2823', x + 5 * crack, y + 3, 8 * crack, 2)
+      box(c, '#5d2823', x + 3 * crack, y, 3, 4)
+    }
+  }
+}
+
+function bench(c, t) {
+  // Льняное полотенце с тканой красной каймой на верхнем полке.
+  box(c, '#24121e75', 622, 210, 80, 46)
+  box(c, '#76504a', 616, 202, 76, 46)
+  box(c, '#bf946d', 620, 202, 66, 46)
+  box(c, '#dbad79', 620, 201, 66, 6)
+  box(c, '#9e7055', 658, 208, 8, 40)
+  box(c, '#d6a270', 666, 208, 4, 40)
+  for (const y of [224, 240]) box(c, '#853632', 620, y, 66, 3)
+  for (let i = 0; i < 6; i++) {
+    const x = 624 + i * 11
+    box(c, '#98342e', x, 231, 6, 4)
+    box(c, '#98342e', x + 2, 229, 2, 8)
+    box(c, '#ad815e', x, 248, 4, i % 2 ? 6 : 8)
+  }
+  // Эмалированная кружка с травяным чаем.
+  box(c, '#25152484', 298, 266, 62, 8)
+  box(c, '#8a6551', 334, 242, 18, 20)
+  box(c, '#48202a', 337, 246, 10, 12)
+  box(c, '#2b2029', 300, 234, 40, 34)
+  box(c, '#447171', 303, 238, 34, 27)
+  box(c, '#729991', 306, 240, 16, 22)
+  box(c, '#adc2a5', 300, 234, 40, 4)
+  box(c, '#d0ccad', 307, 241, 4, 14)
+  for (let i = 0; i < 9; i++) {
+    const x = 317 + snap(5 * Math.sin(i * .7 + t * 3))
+    box(c, i < 5 ? '#ffeac53b' : '#ffeac51a', x, 230 - i * 4, 6, 4)
+  }
+}
+
+function supports(c, w, h) {
+  box(c, '#140b1a99', 8, h - 12, w - 16, 12)
+  box(c, '#301524', 26, h - 51, w - 52, 23)
+  box(c, '#8a452e', 26, h - 48, w - 52, 12)
+  box(c, '#b5643d', 26, h - 48, w - 52, 3)
+  for (const side of [1, -1]) {
+    c.save()
+    if (side < 0) { c.translate(w, 0); c.scale(-1, 1) }
+    for (let i = 0; i < 9; i++) {
+      box(c, '#301725', 43 + 6 * i, 55 - 5 * i, 8, 23)
+      box(c, '#89432a', 43 + 6 * i, 56 - 5 * i, 7, 12)
+    }
+    box(c, '#271423', 22, 16, 33, h - 23)
+    box(c, '#803c2b', 26, 19, 22, h - 31)
+    box(c, '#ba6b3f', 26, 21, 5, h - 34)
+    box(c, '#572827', 38, 44, 4, h - 86)
+    box(c, '#351b24', 18, h - 26, 40, 17)
+    box(c, '#975034', 22, h - 23, 30, 7)
+    for (const y of [38, h - 47]) {
+      box(c, '#402127', 32, y, 10, 10)
+      box(c, '#d18b4e', 33, y, 6, 6)
+    }
+    c.restore()
+  }
+}
+
+// Светлая кромка в точности совпадает с границами приземления.
+function plank(c, w) {
+  box(c, '#291320', 0, 0, w, 26)
+  box(c, '#a35129', 4, 4, w - 8, 18)
+  box(c, '#ee9a43', 4, 3, w - 8, 9)
+  box(c, '#ffe898', 0, 0, w, 5)
+  for (let x = 38; x < w - 52; x += 44) {
+    box(c, '#c2733a', x, 10, 18, 3)
+    box(c, '#733225', x + 8, 16, 27, 3)
+  }
+  for (const x of [12, w - 31]) {
+    box(c, '#39212a', x, 5, 19, 20)
+    box(c, '#35615d', x + 3, 5, 13, 16)
+    box(c, '#7ba58a', x + 3, 5, 13, 4)
+    box(c, '#edb252', x + 6, 12, 7, 6)
+    box(c, '#fff3a7', x + 6, 12, 4, 3)
+  }
+}
+
+export function drawPlatforms(ctx, state, floor) {
+  for (const { id, left, right, h } of platforms) {
+    const w = right - left
+    ctx.save()
+    ctx.translate(left, floor - h)
+    ctx.save()
+    if (id === 'logs') {
+      ctx.translate(0, 20)
+      ctx.scale(w / 152, (h - 20) / 90)
+      ctx.translate(-148, -306)
+      woodpile(ctx)
+    } else if (id === 'tub') {
+      ctx.translate(0, 20)
+      ctx.scale(w / 136, (h - 20) / 88)
+      ctx.translate(-812, -316)
+      tub(ctx, state.time)
+    } else {
+      supports(ctx, w, h)
+    }
+    ctx.restore()
+    plank(ctx, w)
+    ctx.restore()
+  }
+}
+
+// Ближние стойки слегка смещаются в противоположную сторону от движения камеры.
+export function drawForeground(ctx, state) {
+  const pan = snap((1 - (state.hero.x + state.boss.x) / arenaWidth) * 12)
+  for (const side of [-1, 1]) {
+    ctx.save()
+    ctx.translate((side === 1 ? 0 : 960) + pan, 0)
+    ctx.scale(side, 1)
+    box(ctx, '#160e1b', -16, 54, 27, 140)
+    box(ctx, '#39202a', 6, 72, 5, 112)
+    box(ctx, '#64342e', 10, 122, 2, 56)
+    for (let i = 0; i < 7; i++) {
+      box(ctx, '#160e1b', -16, 194 + i * 6, 26 - i * 4, 6)
+    }
+    for (let i = 0; i < 15; i++) {
+      const x = 10 + i * 4
+      const y = 110 - i * 4
+      const top = Math.max(54, y - 18)
+      box(ctx, '#1b0f1d', x, top, 4, y - top)
+      box(ctx, '#49242a', x, y, 4, 3)
+    }
+    box(ctx, '#1b131f', -8, 116, 23, 16)
+    box(ctx, '#604042', -8, 116, 23, 3)
+    box(ctx, '#845244', 5, 122, 4, 4)
+    ctx.restore()
+  }
+}
+
 export function drawAtmosphere(ctx, f) {
   const t = Math.floor(f.time * 16) / 16
   ctx.save()
+  bench(ctx, t)
   // Лунный свет через две створки. Ширина растёт к полу.
   ctx.fillStyle = '#8ecaff'
   ctx.globalAlpha = .055 + .018 * Math.sin(t * 1.8)
@@ -92,7 +250,6 @@ export function drawAtmosphere(ctx, f) {
   }
   ctx.globalAlpha = 1
   owl(ctx, t)
-  tub(ctx, t)
   drip(ctx, 346, (t + .45) % 5.5)
   drip(ctx, 752, (t + 2.4) % 7)
   ctx.restore()

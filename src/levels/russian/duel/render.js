@@ -1,9 +1,11 @@
 import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from './impact.js'
 import { drawSwing } from './swing.js'
+import { drawSpecial, rollingLog } from './specials.js'
 import { drawProp } from './props.js'
-import { drawAtmosphere } from './atmosphere.js'
-import { arenaWidth, coalSpeed, dashDuration, dashSpeed, nearWall, roomBehind } from './fight.js'
+import { drawAtmosphere, drawForeground, drawPlatforms } from './atmosphere.js'
+import { airborne, base, canJumpUp } from './platforms.js'
+import { arenaWidth, coalSpeed, dashDuration, dashSpeed, logSpeed, nearWall, roomBehind, specials, spinReach, steamRadius, steamVents } from './fight.js'
 
 const floor = 412
 const mint = '#aaffdc'
@@ -26,37 +28,63 @@ function caption(c, text, x, y, color, size = 15) {
 
 // Подсказка про прыжок появляется в момент, когда он спасёт от попадания.
 function dodge({ hero, boss, attack, prop }) {
-  if (hero.h || hero.dash > 0) return
+  if (hero.dash > 0) return
   const corner = nearWall(hero.x)
+  if (attack?.kind === 'steam') {
+    if (steamVents(attack.target).some(x => Math.abs(hero.x-x) < steamRadius)) return ['A/D', 'В ПРОСВЕТ!']
+    return
+  }
+  if (airborne(hero)) return
+  if (hero.platform && (prop?.kind === 'coal' || prop?.kind === 'log' || attack?.kind === 'log')) return
+  if (attack && base(hero) !== base(boss)) return
+  if (attack?.kind === 'log' && (hero.x-boss.x) * boss.dir > 0) {
+    const eta = attack.until + (Math.abs(hero.x - boss.x)-93)/logSpeed
+    return eta > .5 ? ['', 'ПОЛЕНО!'] : ['ПРОБЕЛ', 'ПРЫГАЙ!']
+  }
+  if (prop?.kind === 'log') {
+    const distance = (hero.x - prop.x)*prop.dir
+    if (distance < -61) return
+    return distance > 61 + logSpeed*.5 ? ['', 'ПОЛЕНО!'] : ['ПРОБЕЛ', 'ПРЫГАЙ!']
+  }
+  if (attack?.kind === 'spin') {
+    if (Math.abs(hero.x-boss.x) >= spinReach) return
+    return corner ? ['SHIFT', 'В ЦЕНТР!'] : ['A/D', 'ОТБЕГИ!']
+  }
   if (prop?.kind === 'coal') {
     const dx = (hero.x - prop.x) * prop.dir
     if (dx < -49) return
     const eta = Math.max(0, prop.warning - prop.age) + dx / coalSpeed
     if (eta > .54) return ['', prop.dir > 0 ? 'УГОЛЬ СЛЕВА!' : 'УГОЛЬ СПРАВА!']
-    return ['W', 'ПЕРЕПРЫГНИ УГОЛЬ']
+    return ['ПРОБЕЛ', 'УГОЛЬ!']
   }
   if (prop?.kind === 'bucket') {
-    if (Math.abs(hero.x - prop.x) >= 74) return
-    return prop.age < prop.warning - .12 ? ['', 'ПАДАЕТ ВЕДРО!'] : ['W', 'ПРЫГАЙ!']
+    if (Math.abs(hero.x - prop.x) >= 74 || base(hero) !== prop.height) return
+    return prop.age < prop.warning - .12 ? ['', 'ПАДАЕТ ВЕДРО!'] : ['ПРОБЕЛ', 'ПРЫГАЙ!']
   }
   if (attack?.kind === 'slam' && Math.abs(hero.x - attack.target) < 114) {
     if (attack.until > .54) return ['', 'УДАР СВЕРХУ!']
-    return ['W', corner ? 'В ЦЕНТР!' : 'ПРЫГАЙ!']
+    return ['ПРОБЕЛ', corner ? 'В ЦЕНТР!' : 'ПРЫГАЙ!']
   }
-  if (corner) return hero.cooldown ? ['W', 'ПРЫЖОК В ЦЕНТР'] : ['SHIFT', 'В ЦЕНТР!']
+  if (!attack && !prop && !hero.platform && timeForJump(hero, boss)) return ['ПРОБЕЛ', 'НАВЕРХ!']
+  if (!attack && !prop && hero.platform && !hero.cooldown) return ['S+ПРОБЕЛ', 'ВНИЗ']
+  if (corner) return hero.cooldown ? ['ПРОБЕЛ', 'В ЦЕНТР!'] : ['SHIFT', 'В ЦЕНТР!']
   if (!attack || (hero.x - boss.x) * boss.dir < 0) return
   const room = roomBehind(hero, boss)
   if (attack.kind === 'rush') {
     // Подсказка дальнего рывка сохраняется, пока дед летит в сторону игрока.
     if (Math.abs(hero.x - attack.from) > dashSpeed * dashDuration || hero.cooldown || !room) {
       if (attack.until > .54) return ['', 'ДЕД РАЗОГНАЛСЯ!']
-      return ['W', 'ПРЫГАЙ!']
+      return ['ПРОБЕЛ', 'ПРЫГАЙ!']
     }
     return ['SHIFT', 'СКВОЗЬ ДЕДА!']
   }
   if (attack.kind === 'slam') return
   const canCross = Math.abs(hero.x - boss.x) < 175 && room
-  return ['W', canCross ? 'ПРЫЖОК ЧЕРЕЗ ДЕДА' : 'ПРЫГАЙ!']
+  return ['ПРОБЕЛ', canCross ? 'ЧЕРЕЗ ДЕДА!' : 'ПРЫГАЙ!']
+}
+
+function timeForJump(hero, boss) {
+  return Math.abs(hero.x-boss.x) > 250 && Math.abs(hero.vx) < 10 && canJumpUp(hero.x)
 }
 
 function cue(c, f) {
@@ -168,10 +196,15 @@ function secondStrike(c, boss, time) {
 function hazard(c, p, time) {
   const t = p.age - p.warning
   if (p.kind === 'bucket') {
-    warning(c, p.x, 74, Math.min(1, p.age / (p.warning + .46)))
+    c.save()
+    c.translate(0, -p.height)
+    warning(c, p.x, 74, Math.min(1, p.age / (p.warning + Math.sqrt((276-p.height)/1350))))
+    c.restore()
     c.fillStyle = '#ffb55b60'
     for (let i = 0; i < 16; i++) c.fillRect(p.x - 2, 90 + i * 20 + (time*125)%20, 4, 9)
     drawProp(c, p.kind, p.x, p.y, Math.sin(time * 17) * .27 + (t > 0 ? t * 9 : 0))
+  } else if (p.kind === 'log') {
+    rollingLog(c, p.x, p.y, p.dir, p.age, time)
   } else {
     const x = t < 0 ? (p.dir > 0 ? 69 : arenaWidth - 69) : p.x
     c.fillStyle = '#ff8b3c'
@@ -190,15 +223,21 @@ function fighter(c, actor, boss, time, heat, hat, action, attack) {
   const dash = actor.dash > 0
   const scale = boss ? 1.22 : 1.02
   const opts = {
-    ...motion, boss, time, heat, hat, flip:motion.facing < 0, scale, swing, hurt, lift:h,
+    ...motion, boss, time, heat, hat, flip:motion.facing < 0, scale, swing, hurt, lift:h-base(actor),
     aim:dir*motion.facing, dash:actor.dash,
     gear: heavy ? 'heavy' : 'broom',
     angle: action?.charging ? -1.02 + swing*.68 : -1.18 + swing*1.25,
   }
-  if (h) {
+  if (boss) {
+    const kind = attack?.kind ?? (actor.strike > 0 && actor.strikeKind)
+    if (kind === 'log' || kind === 'spin') opts.gear = 'empty'
+    if (kind === 'steam') opts.gear = 'ladle'
+    if (specials.includes(kind)) opts.charge = Math.max(0, -swing)
+  }
+  if (airborne(actor)) {
     c.fillStyle = '#231323ba'
     c.beginPath()
-    c.ellipse(x, floor, 44 - h * .11, 6, 0, 0, 2*Math.PI)
+    c.ellipse(x, floor-base(actor), 44 - h * .11, 6, 0, 0, 2*Math.PI)
     c.fill()
   }
   c.save()
@@ -224,7 +263,7 @@ function fighter(c, actor, boss, time, heat, hat, action, attack) {
   }
   c.restore()
   // След остаётся в точке взмаха, даже если боец уже развернулся или отскочил.
-  if (actor.swing <= 0) motion.trace = null
+  if (actor.swing <= 0 || (boss && specials.includes(actor.strikeKind))) motion.trace = null
   else {
     const kind = boss ? actor.strikeKind : action.kind
     motion.trace ??= { x:x+tip.x, y:floor-h+tip.y, dir }
@@ -236,17 +275,31 @@ export function drawDuel(ctx, f, hat, heat = {}) {
   const { hero, boss, action, attack, time } = f
   ctx.save()
   const view = camera(ctx, f)
+  drawPlatforms(ctx, f, floor)
   ctx.fillStyle = '#ff784544'
   ctx.fillRect(0, 396, 186, 24)
   if (hero.x < 186 && !hero.h) caption(ctx, 'ЖАР!', hero.x, 245, '#ff8040')
   if (attack) {
+    ctx.save()
+    if (attack.kind !== 'steam' && boss.platform) {
+      const { left, right, h } = boss.platform
+      ctx.translate(0, -h)
+      ctx.beginPath()
+      ctx.rect(left, floor-22, right-left, 38)
+      ctx.clip()
+    }
     const t = 1 - attack.until / attack.windup
-    if (attack.kind === 'slam') warning(ctx, attack.target, 114, t)
+    if (attack.kind === 'steam') {
+      for (const x of steamVents(attack.target)) warning(ctx, x, steamRadius, t)
+    } else if (attack.kind === 'spin') warning(ctx, boss.x, spinReach, t)
+    else if (attack.kind === 'log') warning(ctx, boss.x + boss.dir * 91, 91, t)
+    else if (attack.kind === 'slam') warning(ctx, attack.target, 114, t)
     else {
       const half = attack.kind === 'swat' ? 90 : 119
       const origin = attack.kind === 'rush' ? attack.to : boss.x
       warning(ctx, origin + boss.dir * half, half, t)
     }
+    ctx.restore()
   }
   for (const d of f.dust) {
     const t = d.age / .26
@@ -254,21 +307,23 @@ export function drawDuel(ctx, f, hat, heat = {}) {
       const size = (1-t) * (6 + i)
       const height = t * (2-t) * (4 + (i*7)%23)
       ctx.fillStyle = i % 2 ? '#fcd49a83' : '#ffecc15e'
-      ctx.fillRect(d.x + d.dir * (12 + i * 13 * t), floor - height, size * 1.6, size)
+      ctx.fillRect(d.x + d.dir * (12 + i * 13 * t), floor - d.h - height, size * 1.6, size)
     }
   }
+  drawSpecial(ctx, f, floor)
   fighter(ctx, boss, true, time, heat.boss, null, null, attack)
   fighter(ctx, hero, false, time, heat.player, hat, action)
   if (hero.cooldown > 0 && hero.dash <= 0) {
     ctx.fillStyle = '#201124'
-    ctx.fillRect(hero.x - 26, floor + 10, 52, 8)
+    ctx.fillRect(hero.x - 26, floor - base(hero) + 10, 52, 8)
     ctx.fillStyle = mint
-    ctx.fillRect(hero.x - 24, floor + 12, 48 * (1 - hero.cooldown / .51), 4)
+    ctx.fillRect(hero.x - 24, floor - base(hero) + 12, 48 * (1 - hero.cooldown / .51), 4)
   }
   if (f.prop) hazard(ctx, f.prop, time)
   for (const event of f.fx) drawImpact(ctx, event)
   if (f.followUp || attack?.followUp) secondStrike(ctx, boss, time)
   ctx.restore()
+  drawForeground(ctx, f)
   for (const event of f.fx) heatPopup(ctx, event, view)
   const last = f.fx.at(-1)
   ctx.save()

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { arenaWidth, createDuel } from './fight.js'
+import { airborne } from './platforms.js'
 
 function duel(fps = 60) {
   const { state, update } = createDuel(() => 0.38)
@@ -73,29 +74,46 @@ test('На правом краю новой полки попадает толь
     state.hero.x = arenaWidth - 48
     state.boss.x = state.hero.x - distance
     state.attack = { kind:'swat', until:.5, windup:.5 }
-    for (let i = 0; i < 6; i++) frame('Space')
+    for (let i = 0; i < 6; i++) frame('MouseLeft')
     assert.deepEqual(hits, distance === 168 ? ['boss'] : [])
   }
 })
 
 test('После прыжка герой возвращается на пол и перестаёт падать', () => {
   const { state: { hero }, frame, until } = duel()
-  frame('KeyW')
+  hero.x = 408
+  frame('Space')
   assert.ok(hero.h > 0 && hero.vy > 0)
   until(() => hero.vy < 0)
   until(() => hero.h === 0)
   assert.equal(hero.vy, 0)
 })
 
+test('Быстрый клик между кадрами даёт один взмах, удержание ЛКМ повторяет удар', () => {
+  for (const hold of [false, true]) {
+    const { state, update } = createDuel(() => .38)
+    state.boss.x = state.hero.x + 121
+    const hits = []
+    for (let i = 0; i < 41; i++) {
+      update(1/60, {
+        down: key => hold && key === 'MouseLeft',
+        pressed: key => !i && key === 'MouseLeft',
+      }, (target, amount, info) => hits.push([target, info.kind]))
+    }
+    assert.equal(state.hero.h, 0)
+    assert.deepEqual(hits, Array(hold ? 2 : 1).fill(['boss', 'light']))
+  }
+})
+
 for (const [kind, name, key] of [
-  ['light', 'Лёгкий удар', 'Space'],
-  ['air', 'Удар в прыжке', 'Space'],
+  ['light', 'Лёгкий удар', 'MouseLeft'],
+  ['air', 'Удар в прыжке', 'MouseLeft'],
   ['heavy', 'Тяжёлый удар', 'KeyS'],
 ]) {
   test(`${name} добавляет деду жар ровно один раз`, () => {
     const { state, hits, frame, until } = duel()
     state.hero.x = state.boss.x - 130
-    if (kind === 'air') frame('KeyW')
+    if (kind === 'air') frame('Space')
     frame(key)
     assert.equal(state.action?.kind, kind)
     assert.deepEqual(hits, [])
@@ -170,7 +188,7 @@ test('Рывок из угла срабатывает, даже если пер�
   const { state, frame, until } = duel()
   state.hero.x = 48
   state.boss.x = 137
-  frame('Space')
+  frame('MouseLeft')
   until(() => state.freeze > 0)
   frame('KeyD')
   for (let i = 0; i < 4; i++) frame()
@@ -238,7 +256,7 @@ test('Веник даёт разный жар, крит удваивает ег�
     const values = [.5, chance, spread]
     const { state, update } = createDuel(() => values.shift() ?? .5)
     state.hero.x = state.boss.x - 130
-    const input = { down: key => key === 'Space', pressed: () => false }
+    const input = { down: key => key === 'MouseLeft', pressed: () => false }
     const hits = []
     for (let i = 0; i < 10; i++) update(1 / 60, input, (target, amount) => hits.push(amount))
     assert.deepEqual(hits, [state.fx[0].amount])
@@ -283,9 +301,9 @@ for (const [side, edge, direction, key] of [
         hero.x = edge
         boss.x = edge + direction * 89
         if (jump) {
-          frame('KeyW')
+          frame('Space')
           assert.ok(hero.h > 0)
-          until(() => hero.h === 0)
+          until(() => !airborne(hero))
         } else {
           frame(key)
           frame()
