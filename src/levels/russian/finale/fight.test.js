@@ -82,11 +82,11 @@ test('Промах издали не тратит контрудар. Можно
 
 test('После пропущенного удара игрок получает жар один раз и может бить обычным ударом', () => {
   const turn = fight()
-  for (const kind of ['slam', 'wave', 'furnace', 'sweep']) {
+  for (const [kind, damage] of [['slam', 4.6], ['wave', 4], ['furnace', 5], ['sweep', 4.8]]) {
     const { a, hits } = turn({ dodge: false })
     assert.equal(a.kind, kind)
     assert.deepEqual(hits.map(hit => hit.target), ['player', 'boss'], kind)
-    assert.ok(hits[0].amount > 0)
+    assert.equal(hits[0].amount, damage)
     assert.equal(hits[1].kind, 'light')
   }
 })

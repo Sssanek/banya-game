@@ -11,7 +11,7 @@ const dashDuration = 0.22
 const dashLength = 168
 const radius = 13
 // При выстреле раз в 0,36 с и фоновом нагреве деда 0,076/с полка занимает около 44 с.
-const heat = { shot: 0.25, drop: 3, bucket: 4.1, steam: 2.8, rush: 4.9 }
+const heat = { shot: 0.25, drop: 3.6, bucket: 4.9, steam: 3.4, rush: 5.9 }
 
 function direction(key) {
   return {

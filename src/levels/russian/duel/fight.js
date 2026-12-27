@@ -5,7 +5,7 @@ const attacks = {
   heavy: { windup: 0.21, duration: 0.78, reach: 201, power: 0.73 },
   air:   { windup: 0.09, duration: 0.63, reach: 186, power: 0.66 },
 }
-const bossPower = { swat: .74, sweep: .89, rush: 1.02, slam: 1.23, bucket: 1.13, coal: .85 }
+const bossPower = { swat: .89, sweep: 1.07, rush: 1.22, slam: 1.48, bucket: 1.36, coal: 1.02 }
 
 export function createDuel(random = Math.random) {
   const hero = { x: 278, h: 0, vy: 0, vx: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }

@@ -6,7 +6,15 @@ import { phases } from '../src/levels/russian/index.js'
 // Запись действий игрока в секундах от начала каждой полки.
 function keysAt(phase, seconds) {
   if (phase === 1) return [seconds % 2.4 < 1.95 ? 'KeyD' : 'KeyA', 'Space']
-  if (phase === 2) return [seconds % 3 < 1.5 ? 'KeyD' : 'KeyA']
+  if (phase === 2) {
+    // Дед пересекает полок три раза. Уходим вверх и возвращаемся после налёта.
+    for (const start of [9.3, 20.9, 33.2]) {
+      const elapsed = seconds - start
+      if (elapsed >= 0 && elapsed < .55) return ['KeyW']
+      if (elapsed >= 1.6 && elapsed < 2.15) return ['KeyS']
+    }
+    return [seconds % 3 < 1.5 ? 'KeyD' : 'KeyA']
+  }
 
   // Запись под 140 BPM. Через восемь замахов дед ускоряется на одну долю.
   const beats = seconds * 140 / 60

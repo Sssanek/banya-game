@@ -80,7 +80,7 @@ function draw(c, value, boss, time, pulse, delta, colors, reduced) {
   }
   // Огонь поднимается над заполненными секциями, оставляя цифры читаемыми.
   if (value >= 70 && delta >= 0) {
-    for (let x = 84; x < Math.min(184, edge); x += 4) {
+    for (let x = 84; x < Math.min(168, edge); x += 4) {
       const wave = Math.sin(x*.27+time*6) + Math.sin(x*.74-time*8)
       const h = Math.round((value-65)*.13 * (1.45+wave) + pulse*4)
       if (h <= 0) continue
@@ -117,11 +117,15 @@ export function createMeter(node, boss) {
   const c = node.querySelector('canvas').getContext('2d')
   const label = node.querySelector('output')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  let previous, time = 0, pulse = 0, delta = 0
+  let previous, displayed, time = 0, pulse = 0, delta = 0
   return (value, dt) => {
     const change = value - (previous ?? value)
-    const percent = Math.floor(value)
-    if (percent !== Math.floor(previous)) label.value = percent + '%'
+    // До фактического перегрева не округляем 99,95% до 100,0%.
+    const tenths = value >= 100 ? 1000 : Math.min(999, Math.round(value * 10))
+    if (tenths !== displayed) {
+      label.value = (tenths / 10).toFixed(1).replace('.', ',') + '%'
+      displayed = tenths
+    }
     previous = value
     if (Math.abs(change) >= .1) {
       delta = change

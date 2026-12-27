@@ -2,10 +2,10 @@ import { sfx } from '../../../sound.js'
 
 const beat = 60 / 140
 const moves = {
-  slam:    { windup: 1.28, active: .21, damage: 3.8 },
-  wave:    { windup: 1.32, active: .15, damage: 3.3 },
-  furnace: { windup: 1.34, active: .25, damage: 4.2 },
-  sweep:   { windup: .83, active: .72, damage: 4 },
+  slam:    { windup: 1.28, active: .21, damage: 4.6 },
+  wave:    { windup: 1.32, active: .15, damage: 4 },
+  furnace: { windup: 1.34, active: .25, damage: 5 },
+  sweep:   { windup: .83, active: .72, damage: 4.8 },
 }
 
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x))
