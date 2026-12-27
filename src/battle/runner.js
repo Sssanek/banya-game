@@ -3,6 +3,7 @@ import { sfx } from '../sound.js'
 import { playMusic, pauseMusic } from '../music.js'
 import { createBattle, stepBattle } from './index.js'
 import { createMeter } from './meters.js'
+import { showPause } from './pause.js'
 import { drawBath } from '../art/bath.js'
 import { drawBather } from '../art/bather.js'
 import { drawWater } from '../profile/water.js'
@@ -11,7 +12,7 @@ import { icon } from '../art/icons.js'
 const bars = ['player', 'boss']
 const keys = ['KeyQ', 'KeyE']
 
-export function runBattle(root, { level, gear, phase, practice, retryPhase, leave, finish, restart }) {
+export function runBattle(root, { level, gear, phase, practice, settings, leave, finish, restart }) {
   const state = createBattle({ phase, protection: gear.protection })
   const controls = new AbortController()
   const held = new Set(), tapped = new Set()
@@ -25,7 +26,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       <header class="row spread">
         <button id="leave">← Лобби</button>
         <div class="phase-name"></div>
-        <button id="pause" disabled>Пауза Esc</button>
+        <button id="pause" disabled aria-label="Пауза" aria-keyshortcuts="Escape" title="Пауза (Esc)">Esc</button>
       </header>
       <div class="scene">
         <canvas width="960" height="480" aria-label="Бой"></canvas>
@@ -75,15 +76,21 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   }
 
   function pause(value) {
-    if (!game || state.result) return
+    if (!game || state.result || paused === value) return
     clearKeys()
     paused = value
     pauseMusic(paused)
     cover.hidden = !paused
-    find('#pause').textContent = paused ? 'В бой' : 'Пауза Esc'
+    cover.classList.toggle('paused', paused)
+    find('header').inert = paused
+    find('.footer').inert = paused
     if (paused) {
-      cover.innerHTML = '<h2>Пауза</h2><button class="primary">Продолжить</button>'
-      cover.querySelector('button').onclick = () => pause(false)
+      showPause(cover, {
+        state, hat:gear.hat, settings,
+        resume:() => pause(false), leave:() => { stop(); leave() },
+      })
+    } else {
+      cover.replaceChildren()
     }
     lastTime = performance.now()
     hud()
@@ -109,7 +116,7 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   }
 
   function showResult(won, coins) {
-    const nextPhase = !won && retryPhase ? state.phase : 1
+    const nextPhase = !won && settings.retryPhase ? state.phase : 1
     cover.hidden = false
     cover.innerHTML = `<h2>${won ? 'Пересидели!' : 'Перегрев!'}</h2>
       <p>${practice ? 'Тренировка завершена' : 'Венички +' + coins}</p>

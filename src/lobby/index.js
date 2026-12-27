@@ -1,6 +1,5 @@
 import './lobby.css'
-import { sfx, setVolume, wakeAudio } from '../sound.js'
-import { setMusicVolume } from '../music.js'
+import { sfx } from '../sound.js'
 import { supplies, mountGoods } from './goods.js'
 import { drawRoom } from './room.js'
 
@@ -8,7 +7,7 @@ const back = '<button id="close" aria-label="Назад">← Назад</button>
 const titles = { shop: 'Банная лавка', bag: 'Инвентарь', settings: 'Настройки' }
 const directions = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1, ArrowUp: -3, KeyW: -3, ArrowDown: 3, KeyS: 3 }
 
-export function showLobby(root, { levels, profile, save, start, train }) {
+export function showLobby(root, { levels, profile, save, start, settings, train }) {
   root.innerHTML = `<canvas class="room" width="960" height="480" aria-label="Парная"></canvas>
     <section class="lobby"></section>`
   const ctx = root.querySelector('.room').getContext('2d')
@@ -61,40 +60,15 @@ export function showLobby(root, { levels, profile, save, start, train }) {
     chosen.focus()
   }
 
-  function settings() {
+  function showSettings() {
     ui.innerHTML = `<section class="tuning">
       <h2>Настройки</h2>
-      <label class="volume">Общая громкость <output></output>
-        <input type="range" name="volume" min="0" max="100" value="${Math.round((profile.volume ?? .5) * 100)}"></label>
-      <label class="volume">Музыка <output></output>
-        <input type="range" name="musicVolume" min="0" max="100" value="${Math.round((profile.musicVolume ?? .7) * 100)}"></label>
-      <label class="retry-option">
-        <input type="checkbox" aria-describedby="retry-hint" ${profile.retryPhase ? 'checked' : ''}>
-        Повтор с текущей полки
-      </label>
+      <div class="mix"></div>
       <p id="retry-hint">При повторе твой жар обнулится. Дед начнёт с порога полки. Потраченные предметы не вернутся.</p>
       ${back}
     </section>`
-    for (const input of ui.querySelectorAll('[type=range]')) {
-      const output = input.parentElement.querySelector('output')
-      output.value = input.value + '%'
-      input.oninput = () => {
-        output.value = input.value + '%'
-        profile[input.name] = input.valueAsNumber / 100
-        if (input.name === 'volume') setVolume(profile.volume)
-        else setMusicVolume(profile.musicVolume)
-        wakeAudio()
-        save()
-      }
-    }
-    const volume = ui.querySelector('[name=volume]')
-    volume.onchange = () => sfx('move')
-    ui.querySelector('[type=checkbox]').onchange = event => {
-      profile.retryPhase = event.target.checked
-      sfx('select')
-      save()
-    }
-    volume.focus()
+    settings.mount(ui.querySelector('.mix'))
+    ui.querySelector('[name=volume]').focus()
   }
 
   function goods(product) {
@@ -120,7 +94,7 @@ export function showLobby(root, { levels, profile, save, start, train }) {
     opened = performance.now()
     ui.className = 'lobby ' + next
     if (next === 'home') return home(previous)
-    if (next === 'settings') settings()
+    if (next === 'settings') showSettings()
     else goods(product)
     ui.querySelector('#close').onclick = () => { sfx('select'); open('home') }
   }
