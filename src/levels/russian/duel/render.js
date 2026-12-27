@@ -3,7 +3,7 @@ import { drawImpact } from './impact.js'
 import { drawSwing } from './swing.js'
 import { drawSpecial, rollingLog } from './specials.js'
 import { drawProp } from './props.js'
-import { drawAtmosphere, drawForeground, drawPlatforms } from './atmosphere.js'
+import { drawDuelRoom, drawForeground, drawPlatforms } from './atmosphere.js'
 import { airborne, base, canJumpUp } from './platforms.js'
 import { arenaWidth, coalSpeed, dashDuration, dashSpeed, logSpeed, nearWall, roomBehind, specials, spinReach, steamRadius, steamVents } from './fight.js'
 
@@ -157,7 +157,7 @@ function camera(c, f) {
   c.scale(zoom, zoom)
   // Двигаем уже нарисованный фон вместе с камерой.
   c.drawImage(c.canvas, 0, 0, 960, 480)
-  drawAtmosphere(c, f)
+  drawDuelRoom(c, f)
   // Пол остаётся на месте. Бойцы, удары и опасные зоны меняют масштаб вместе.
   const offset = floor * (1 - scale)
   c.translate(0, offset)

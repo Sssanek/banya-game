@@ -126,7 +126,9 @@ export function runBattle(root, { level, gear, phase, practice, settings, leave,
   }
 
   async function loadPhase(skipIntro = false) {
+    const keepSwinging = held.has('MouseLeft')
     clearKeys()
+    if (keepSwinging) held.add('MouseLeft')
     game = null
     hud()
     find('.phase-name').textContent = 'Поднимаем пар…'
@@ -202,18 +204,20 @@ export function runBattle(root, { level, gear, phase, practice, settings, leave,
   }
 
   const options = { signal: controls.signal }
-  // Удар начинается только на самой арене. Быстрый клик между кадрами
-  // остаётся в tapped, а отпускание за пределами холста завершает серию.
-  ctx.canvas.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || !e.isPrimary || !game || paused || transition || state.result) return
+  // Прицел автоматический. Курсор может оставаться над шкалами или за краем
+  // холста. Кнопки интерфейса обрабатывают нажатие самостоятельно.
+  window.addEventListener('mousedown', e => {
+    if (e.button !== 0 || paused || state.result || e.target.closest?.('button, input, .cover')) return
     e.preventDefault()
-    ctx.canvas.setPointerCapture(e.pointerId)
     held.add('MouseLeft')
-    tapped.add('MouseLeft')
+    if (game && !transition) tapped.add('MouseLeft')
   }, options)
-  const release = () => held.delete('MouseLeft')
-  ctx.canvas.addEventListener('pointerup', release, options)
-  ctx.canvas.addEventListener('lostpointercapture', release, options)
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) held.delete('MouseLeft')
+  }, options)
+  window.addEventListener('mousemove', e => {
+    if (!(e.buttons & 1)) held.delete('MouseLeft')
+  }, options)
   window.addEventListener('keydown', e => {
     if (e.code === 'Escape' && !e.repeat) return pause(!paused)
     if (!buttonKeys.includes(e.code) || paused || !game) return

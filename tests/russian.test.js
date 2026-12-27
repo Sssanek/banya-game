@@ -10,8 +10,8 @@ function keysAt(phase, seconds) {
     // Дед пересекает полок три раза. Уходим вверх и возвращаемся после налёта.
     for (const start of [9.3, 20.9, 33.2]) {
       const elapsed = seconds - start
-      if (elapsed >= 0 && elapsed < .55) return ['KeyW']
-      if (elapsed >= 1.6 && elapsed < 2.15) return ['KeyS']
+      if (elapsed >= 0 && elapsed < .5) return ['KeyW']
+      if (elapsed >= 1.45 && elapsed < 1.95) return ['KeyS']
     }
     return [seconds % 3 < 1.5 ? 'KeyD' : 'KeyA']
   }

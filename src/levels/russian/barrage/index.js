@@ -1,6 +1,7 @@
 import { createPortrait } from '../portraits.js'
 import { followSteps, horizontal } from '../../../art/sprites/motion.js'
 import { shot } from './cast.js'
+import { keepOnBench } from './bench.js'
 import { createBoss, updateBoss } from './boss.js'
 import { drawBarrage } from './render.js'
 
@@ -48,9 +49,9 @@ function move(hero, dt, input, attack) {
   const distance = dashing ? dashLength * Math.min(dt, hero.dash) / dashDuration : 280 * dt
   const step = distance / Math.max(1, Math.hypot(x, y))
   hero.dash = Math.max(0, hero.dash - dt)
-  hero.y = Math.max(232, Math.min(414, hero.y + y * step))
-  const edge = 170 - (hero.y - 232) * 0.6
-  hero.x = Math.max(edge, Math.min(960 - edge, hero.x + x * step))
+  hero.x += x * step
+  hero.y += y * step
+  keepOnBench(hero)
   if (start) return 'dash'
 }
 

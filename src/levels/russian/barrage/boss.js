@@ -1,4 +1,5 @@
 import { sfx } from '../../../sound.js'
+import { bench, edgeAt } from './bench.js'
 
 // Перед каждым замахом дед перебегает на следующую позицию.
 // run — время на разбег, warning — до удара, active — удар и выход из него.
@@ -38,14 +39,15 @@ function lockTarget(boss, hero, move) {
   }
   if (kind === 'steam') {
     const gap = hero.x + (hero.x < 480 ? hero.dashLength : -hero.dashLength)
-    return { ...attack, gap, halfGap: 72, front: 178 }
+    return { ...attack, gap, halfGap: 72, front: bench.back }
   }
   // Дед прыгает к краю напротив игрока, пересекает полок и отскакивает обратно.
-  const row = Math.max(256, Math.min(388, hero.y))
-  const edge = 158 - (row - 232) * 0.6
+  const halfWidth = 37
+  const row = Math.max(bench.back + halfWidth, Math.min(388, hero.y))
+  const edge = edgeAt(row) + 12
   const dir = Math.abs(hero.x - 480) < 70 ? move.dir : Math.sign(hero.x - 480)
   boss.dir = dir
-  return { ...attack, row, halfWidth: 37, start: dir > 0 ? edge : 960 - edge, dir, crossing: 0.8 }
+  return { ...attack, row, halfWidth, start: dir > 0 ? edge : bench.width - edge, dir, crossing: 0.8 }
 }
 
 function ease(t) {
@@ -54,7 +56,7 @@ function ease(t) {
 
 function moveRush(boss, a, move) {
   const t = a.age - a.warning
-  const end = 960 - a.start
+  const end = bench.width - a.start
   const landing = 480 + a.dir * 104
   boss.walk = 0
   if (t < 0) {
@@ -138,8 +140,8 @@ export function updateBoss(boss, dt, hero, drops, burn) {
     sfx('steam')
     if (Math.hypot(hero.x - a.x, hero.y - a.y) < a.radius + hero.radius) burn(a.kind)
   } else if (a.kind === 'steam') {
-    a.front = 178 + Math.max(0, t) * 400
+    a.front = bench.back + Math.max(0, t) * 400
     a.safe = Math.abs(hero.x - a.gap) <= a.halfGap - hero.radius
-    if (!a.hit && !a.safe && Math.abs(hero.y - a.front) < hero.radius + 14) a.hit = burn(a.kind)
+    if (t >= 0 && !a.hit && !a.safe && Math.abs(hero.y - a.front) < hero.radius + 14) a.hit = burn(a.kind)
   }
 }

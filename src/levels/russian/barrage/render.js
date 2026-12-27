@@ -3,6 +3,7 @@ import { drawAtmosphere } from '../duel/atmosphere.js'
 import { drawImpact } from '../duel/impact.js'
 import { drawProp } from '../duel/props.js'
 import { castPose, shot as autoShot } from './cast.js'
+import { bench, benchPath, edgeAt, feet } from './bench.js'
 
 const mint = '#aaffdc'
 const gold = '#ffcd66'
@@ -25,7 +26,7 @@ function caption(c, text, x, y, color, size = 14) {
 function drawBench(c, arena, time) {
   c.save()
   c.clip(arena)
-  const rows = [178, 200, 226, 256, 290, 330, 376, 428, 458]
+  const rows = [bench.back, 200, 226, 256, 290, 330, 376, 428, bench.front]
   for (let i = 0; i < rows.length - 1; i++) {
     const y = rows[i], h = rows[i + 1] - y
     c.fillStyle = ['#62342e', '#653630', '#573032'][i % 3]
@@ -57,7 +58,7 @@ function drawBench(c, arena, time) {
   shade.addColorStop(0.72, '#1b102461')
   shade.addColorStop(1, '#1c0c2299')
   c.fillStyle = shade
-  c.fillRect(0, 178, 960, 280)
+  c.fillRect(0, bench.back, bench.width, bench.front - bench.back)
   for (let i = 0; i < 16; i++) {
     const x = 420 - i * 8 + (i * 31 % 94), y = 206 + i * 14
     c.fillStyle = Math.sin(time * 2 + i) > 0.6 ? '#bdebf741' : '#9dd2ff1c'
@@ -101,7 +102,7 @@ function drawSteam(ctx, arena, steam, hero) {
   const pulse = Math.floor(age * 8) % 2
   ctx.save()
   // Клубы пара поднимаются над дальней кромкой ещё до удара.
-  const inset = 178 - (front - 178) * 0.6
+  const inset = edgeAt(front)
   for (let x = 26; x < 960; x += 34) {
     if (x < inset || x > 960 - inset || Math.abs(x - gap) < halfGap + 18) continue
     const lift = (x * 7 + Math.floor(age * 20) * 4) % 62
@@ -114,13 +115,13 @@ function drawSteam(ctx, arena, steam, hero) {
   }
   ctx.clip(arena)
   ctx.fillStyle = steam.safe ? '#37ffc44a' : '#32ecda2e'
-  ctx.fillRect(gap - halfGap, front, 2 * halfGap, 458 - front)
+  ctx.fillRect(gap - halfGap, front, 2 * halfGap, bench.front - front)
   for (const side of [-1, 1]) {
     const edge = gap + side * halfGap
     ctx.fillStyle = charging ? '#ff542649' : '#ff662929'
-    ctx.fillRect(edge, front, side * 960, 458 - front)
+    ctx.fillRect(edge, front, side * bench.width, bench.front - front)
     ctx.fillStyle = '#85ffda'
-    ctx.fillRect(edge, front, -side * 4, 458 - front)
+    ctx.fillRect(edge, front, -side * 4, bench.front - front)
     // Стрелки остаются на границах прохода, даже если игрок уже внутри.
     for (let y = 246; y <= 410; y += 80) {
       if (y < front) continue
@@ -350,12 +351,13 @@ function drawHero(c, { hero, boss, time, hat, shot, splash }, heat) {
     }
     c.restore()
   }
-  drawBather(c, 0, 26, options)
+  drawBather(c, 0, feet, options)
   if (cooldown) {
+    const barY = Math.min(30, bench.visibleFront - y - 9)
     c.fillStyle = ink
-    c.fillRect(-25, 30, 50, 7)
+    c.fillRect(-25, barY, 50, 7)
     c.fillStyle = mint
-    c.fillRect(-23, 32, Math.round(46 * (1 - cooldown / 0.73)), 3)
+    c.fillRect(-23, barY+2, Math.round(46 * (1 - cooldown / 0.73)), 3)
   }
   c.beginPath()
   c.arc(0, 0, radius, 0, 2 * Math.PI)
@@ -418,7 +420,7 @@ export function drawBarrage(c, state, heat = {}) {
   const { time, drops, boss, impacts } = state
   const { attack } = boss
   const flight = attack?.kind === 'bucket' && bucketFlight(attack, boss)
-  const arena = new Path2D('M178 178H782L950 458H10Z')
+  const arena = benchPath()
   drawBench(c, arena, time)
   drawAtmosphere(c, state)
   if (attack?.kind === 'steam') drawSteam(c, arena, attack, state.hero)

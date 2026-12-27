@@ -77,6 +77,21 @@ test('Короткий клик ЛКМ между кадрами даёт ров
   assert.deepEqual(hits, [['boss', 'light']])
 })
 
+test('Клики во время возврата веника ставят в очередь ровно один следующий взмах', () => {
+  for (const fps of [30, 60, 120]) {
+    const { state, update } = createFinale()
+    const hits = []
+    for (let frame = 0; frame < 1.2*fps; frame++) {
+      update(1/fps, {
+        down: () => false,
+        pressed: key => key === 'MouseLeft' && [0, fps/6, fps/3].includes(frame),
+      }, (target, amount, info) => hits.push([target, info.kind, state.time]))
+    }
+    assert.deepEqual(hits.map(([target, kind]) => [target,kind]), [['boss','light'],['boss','light']])
+    assert.ok(hits[1][2]-hits[0][2] >= .56)
+  }
+})
+
 test('На краях арены веник не достаёт деда. В пределах плеч удар проходит сразу', () => {
   for (const x of [52, 279, 280, 320, 480, 680, 681, 908]) {
     const { state, update } = createFinale()

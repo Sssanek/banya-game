@@ -2,7 +2,8 @@ import { drawBather } from '../../../art/bather.js'
 import { drawImpact } from '../duel/impact.js'
 import { drawInferno, drawDeck, drawEmbers } from './inferno.js'
 import { drawGiant } from './giant.js'
-import { clamp, inZone, inReach, reach, sweepX } from './fight.js'
+import { drawSwing } from '../duel/swing.js'
+import { clamp, contactTime, inZone, inReach, reach, sweepX } from './fight.js'
 
 const floor = 413, mint = '#6fffe1', ink = '#1b1023', gold = '#ffcd52', cream = '#fff6c9'
 const snap = x => Math.round(x / 3) * 3
@@ -186,9 +187,10 @@ function prompt(c, { attack:a, hero, strike }) {
 function drawHero(c, state, hat, heat) {
   const { hero, time, trail, strike } = state
   const x = Math.round(hero.x), y = Math.round(floor - hero.h)
-  const { facing } = hero.motion
-  const aim = (x < 480 ? 1 : -1) * facing
-  const swing = strike ? Math.max(0,1-strike.age/.31) : 0
+  // В первые кадры боец разворачивается лицом к удару даже на отходе.
+  const swing = strike ? clamp(1 - (strike.age-contactTime)/.23, 0, 1) : 0
+  const facing = swing ? strike.dir : hero.motion.facing
+  const aim = swing ? 1 : (x < 480 ? 1 : -1) * facing
   rect(c, '#160d1ca6',x-31,407,62,9)
   for (const e of trail) {
     c.globalAlpha = .43 * (1-e.age/.17)
@@ -215,20 +217,14 @@ function drawHero(c, state, hat, heat) {
 }
 
 function answer(c, { strike, impacts }) {
-  if (strike?.miss && strike.age < .22) {
-    const dir = strike.x < 480 ? 1 : -1
-    c.save()
-    c.globalAlpha = 1 - strike.age/.22
-    for (let i = 0; i < 18; i++) {
-      const u = i/17
-      rect(c, i<11 ? '#80c645' : '#d6ff65',strike.x+dir*56*Math.sin(u*1.6),strike.y-54+u*57,5,7)
-    }
-    c.restore()
-  } else if (strike && !strike.miss && strike.age < .29) {
+  if (strike?.miss) {
+    const { x, y, dir, age } = strike
+    drawSwing(c, { x:x+dir*65, y, dir }, 'light', age/.32)
+  } else if (strike && strike.age < .29) {
     const { x, y, age, crit, kind } = strike
     const basic = kind === 'light'
     c.save()
-    c.globalAlpha = (1-age/.29)**2
+    c.globalAlpha = Math.min(1, (.29-age)/.19)
     for (let i = 0; i < 48; i++) {
       const t = i/48
       const px = snap(x + (480-x)*t)

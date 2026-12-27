@@ -14,6 +14,7 @@ export const inZone = (a, x) => Math.abs(a.x - x) <= a.radius
 // Ширина головы около 260. Бьём по корпусу с запасом до внутреннего края плеч.
 export const reach = 200
 export const inReach = x => Math.abs(x - 480) <= reach
+export const contactTime = .1
 
 function plan(kind, x, rage, random) {
   const side = x < 480 ? 1 : -1
@@ -41,6 +42,7 @@ export function createFinale(random = Math.random) {
   const state = { hero, time: 0, rage: 0, round: 0, impacts: [], trail: [], strike: null }
   const deck = Object.keys(moves)
   let last, tap = 0, tapTime = 0, jump = 0, pressTime = 0, cooldown = 0
+  let queued = false
 
   function next() {
     if (!deck.length) {
@@ -105,15 +107,19 @@ export function createFinale(random = Math.random) {
   function attackBoss(dt, input, hit) {
     const a = state.attack
     cooldown = Math.max(0, cooldown - dt)
-    pressTime = input.pressed('MouseLeft') ? .11 : pressTime - dt
+    const clicked = input.pressed('MouseLeft')
+    pressTime = clicked ? .11 : pressTime - dt
+    // В фазе возврата запоминаем один взмах. Бонус за тайминг даёт только свежий клик.
+    if (clicked && state.strike?.age >= contactTime) queued = true
     const manual = pressTime > 0
-    if (!manual && !input.down('MouseLeft')) return
+    if (!manual && !queued && !input.down('MouseLeft')) return
     const counter = a.ready && !a.answered
     // Новое нажатие в окне ответа перебивает откат обычного взмаха.
     if (cooldown && !(counter && manual)) return
     if (manual && !a.hit && a.age < a.open && a.open - a.age <= .1) return
     const dir = hero.x < 480 ? 1 : -1
-    const swing = { x: hero.x + dir * 36, y: 356 - hero.h, age: 0 }
+    queued = false
+    const swing = { x: hero.x + dir * 36, y: 356 - hero.h, dir, age: 0 }
     if (!inReach(hero.x)) {
       state.strike = { ...swing, miss: true }
       cooldown = .24

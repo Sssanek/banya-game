@@ -239,7 +239,6 @@ export function drawForeground(ctx, state) {
 export function drawAtmosphere(ctx, f) {
   const t = Math.floor(f.time * 16) / 16
   ctx.save()
-  bench(ctx, t)
   // Лунный свет через две створки. Ширина растёт к полу.
   ctx.fillStyle = '#8ecaff'
   ctx.globalAlpha = .055 + .018 * Math.sin(t * 1.8)
@@ -253,4 +252,9 @@ export function drawAtmosphere(ctx, f) {
   drip(ctx, 346, (t + .45) % 5.5)
   drip(ctx, 752, (t + 2.4) % 7)
   ctx.restore()
+}
+
+export function drawDuelRoom(ctx, state) {
+  bench(ctx, Math.floor(state.time * 16) / 16)
+  drawAtmosphere(ctx, state)
 }

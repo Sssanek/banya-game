@@ -58,8 +58,15 @@ export function withFeedback(scene, shelf, hat) {
     },
     draw(ctx, heat) {
       scene.draw(ctx, heat)
+      // Во второй фазе можно забежать под счётчик вплотную к задней кромке.
+      ctx.save()
+      if (shelf === 2) ctx.scale(.8, .8)
       drawCombo(ctx, combo.state)
+      ctx.restore()
+      ctx.save()
+      if (shelf === 2) ctx.translate(0, -12)
       drawDialogue(ctx, dialogue.current, hat, heat, scene.drawPortrait)
+      ctx.restore()
     },
   }
 }

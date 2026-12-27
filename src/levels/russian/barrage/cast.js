@@ -1,4 +1,6 @@
-// Координаты вылета относительно центра героя. Ноги на 26 пикселей ниже.
+import { feet } from './bench.js'
+
+// Координаты вылета относительно центра героя.
 export const shot = { period: .36, x: 38, y: -20 }
 
 function ease(t) {
@@ -16,6 +18,6 @@ export function castPose(remaining) {
     follow: peak(.02,.072,.155),
     scoop: peak(.105,.19,.28),
     charge: peak(.18,.275,shot.period),
-    launchX: shot.x, launchY: shot.y-26,
+    launchX: shot.x, launchY: shot.y-feet,
   }
 }

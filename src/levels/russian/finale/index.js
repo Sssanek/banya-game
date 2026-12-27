@@ -14,7 +14,8 @@ export function createPhase({ hat, random } = {}) {
   return {
     update(dt, input, hit) {
       const result = update(dt, input, hit)
-      steps(dt, state.hero.dash ? state.hero.dir : horizontal(input), .79)
+      const { hero } = state
+      steps(dt, hero.dash ? hero.dir : horizontal(input) || (hero.x < 480 ? 1 : -1), .79)
       return result
     },
     draw: (ctx, heat) => drawFinale(ctx, state, hat, heat),

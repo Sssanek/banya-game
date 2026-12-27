@@ -2,7 +2,24 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createPhase } from './index.js'
 import { createBoss, updateBoss } from './boss.js'
+import { keepOnBench } from './bench.js'
 import { createBattle, stepBattle } from '../../../battle/index.js'
+
+const corners = [['KeyA', 'KeyW'], ['KeyD', 'KeyW'], ['KeyA', 'KeyS'], ['KeyD', 'KeyS']]
+
+test('кольцо доходит до дальней и боковых кромок, ноги остаются выше нижней панели', () => {
+  for (const [y, expected] of [[0, 191], [310, 310], [480, 414]]) {
+    for (const x of [0, 960]) {
+      const hero = { x, y, radius: 13 }
+      keepOnBench(hero)
+      assert.equal(hero.y, expected)
+      // Левая кромка проходит через (178, 178) и (10, 458), правая симметрична.
+      const inset = x ? 960 - hero.x : hero.x
+      const distance = ((inset - 178) * 280 + (hero.y - 178) * 168) / Math.hypot(280, 168)
+      assert.ok(Math.abs(distance - hero.radius) < 1e-6)
+    }
+  }
+})
 
 // Пережидаем вееры и броски вёдер и сравниваем уклонения от первой завесы.
 function play(fps, start, dodge) {
@@ -33,9 +50,10 @@ test('пар предупреждает без урона, затем прохо
   }
 })
 
-test('из обоих дальних углов можно добежать до неподвижного просвета по стрелкам или WASD', () => {
+test('из каждого угла можно добежать до неподвижного просвета по стрелкам или WASD', () => {
   for (const fps of [20, 30, 60, 120]) {
-    for (const [start, dodge] of [[['KeyA', 'KeyS'], 'ArrowRight'], [['KeyD', 'KeyS'], 'KeyA']]) {
+    for (const start of corners) {
+      const dodge = start[0] === 'KeyA' ? 'ArrowRight' : 'KeyA'
       assert.equal(play(fps, start, []).burns.length, 1)
       assert.deepEqual(play(fps, start, [dodge]).burns, [])
     }
@@ -91,7 +109,9 @@ function record(fps, direction = () => null) {
   let shots = 0
   for (let i = 0; i < 24 * fps; i++) {
     const t = i / fps
-    phase.update(1 / fps, { down: key => key === direction(t), pressed: () => false }, (target, amount) => {
+    const held = direction(t)
+    const down = key => Array.isArray(held) ? held.includes(key) : key === held
+    phase.update(1 / fps, { down, pressed: () => false }, (target, amount) => {
       if (target === 'boss') {
         assert.equal(amount, 0.25)
         shots++
@@ -127,12 +147,18 @@ test('на поперечный налёт можно ответить шаго�
   }
 })
 
-test('автострельба догоняет деда с обоих краёв даже после его налёта', () => {
-  for (const key of ['KeyA', 'KeyD']) {
-    const { shots, burns } = record(60, () => key)
-    assert.ok(shots >= 63 && shots <= 67)
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 3.6), 'повторный веер')
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 3.4), 'повторная завеса')
+test('по краям и во всех четырёх углах достают автострельба и все атаки деда', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    for (const keys of [...corners, ['KeyA'], ['KeyD']]) {
+      const { shots, burns } = record(fps, () => keys)
+      assert.ok(shots >= 63 && shots <= 67)
+      assert.ok(burns.some(h => h.t > 12 && h.amount === 3.6), 'повторный веер')
+      assert.equal(burns.filter(h => h.amount === 4.9).length, 4, 'вёдра')
+      assert.equal(burns.filter(h => h.amount === 5.9).length, 2, 'налёты')
+      const waves = burns.filter(h => h.amount === 3.4)
+      assert.equal(waves.length, 2)
+      assert.ok(waves[0].t >= 8 && waves[1].t >= 20, 'пар не обжигает на предупреждении')
+    }
   }
 })
 
