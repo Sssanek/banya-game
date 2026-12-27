@@ -169,7 +169,7 @@ function trail(c, body, kind, color) {
   c.restore()
 }
 
-function fighter(c, actor, boss, time, hat, action, attack) {
+function fighter(c, actor, boss, time, heat, hat, action, attack) {
   const { x, h, dir, hurt, motion } = actor
   // К моменту контакта веник уже проходит дугу, а не прыгает из замаха.
   const remaining = boss ? attack?.until : action && !action.charging ? action.windup-action.age : 0
@@ -179,7 +179,7 @@ function fighter(c, actor, boss, time, hat, action, attack) {
   const dash = actor.dash > 0
   const scale = boss ? 1.22 : 1.02
   const opts = {
-    ...motion, boss, time, hat, flip:motion.facing < 0, scale, swing, hurt, lift:h,
+    ...motion, boss, time, heat, hat, flip:motion.facing < 0, scale, swing, hurt, lift:h,
     aim:dir*motion.facing, dash:actor.dash,
     gear: heavy ? 'heavy' : 'broom',
     angle: action?.charging ? -1.02 + swing*.68 : -1.18 + swing*1.25,
@@ -212,7 +212,7 @@ function fighter(c, actor, boss, time, hat, action, attack) {
   c.restore()
 }
 
-export function drawDuel(ctx, f, hat) {
+export function drawDuel(ctx, f, hat, heat = {}) {
   const { hero, boss, action, attack, time } = f
   ctx.save()
   const view = camera(ctx, f)
@@ -236,9 +236,9 @@ export function drawDuel(ctx, f, hat) {
     }
   }
   trail(ctx, boss, 'light', '#ff8042')
-  fighter(ctx, boss, true, time, null, null, attack)
+  fighter(ctx, boss, true, time, heat.boss, null, null, attack)
   trail(ctx, hero, action?.kind, mint)
-  fighter(ctx, hero, false, time, hat, action)
+  fighter(ctx, hero, false, time, heat.player, hat, action)
   if (hero.cooldown > 0 && hero.dash <= 0) {
     ctx.fillStyle = '#201124'
     ctx.fillRect(hero.x - 26, floor + 10, 52, 8)

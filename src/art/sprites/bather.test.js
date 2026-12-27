@@ -33,6 +33,27 @@ test('Отложенная отрисовка сохраняет обоих бо
   }
 })
 
+test('Мимика обоих бойцов меняется на пяти порогах и восстанавливается при охлаждении', () => {
+  let frame
+  const ctx = {
+    save() {}, restore() {}, translate() {}, scale() {},
+    drawImage(canvas) { frame = canvas.image.data.slice() },
+  }
+  for (const boss of [true, false]) {
+    const draw = heat => {
+      drawBather(ctx, 0, 0, { boss, heat, shadow:false, time:.86, hat:'felt' })
+      return frame
+    }
+    const cold = draw()
+    for (const threshold of [15, 33, 50, 65, 90]) {
+      assert.notDeepEqual(draw(threshold-.01), draw(threshold))
+    }
+    assert.deepEqual(draw(100), draw(90))
+    assert.deepEqual(draw(36-15), draw(15))
+    assert.deepEqual(draw(0), cold)
+  }
+})
+
 test('Ковш замахивается, выпускает воду из чаши и возвращается при любой ориентации', async () => {
   const { castPose, shot } = await import('../../levels/russian/barrage/cast.js')
   const ctx = { save() {}, restore() {}, translate() {}, scale() {}, drawImage() {} }

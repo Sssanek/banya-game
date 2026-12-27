@@ -1,4 +1,5 @@
 import { clamp } from './fight.js'
+import { faceStage } from '../../../art/face-stage.js'
 
 const ink = '#210f23', deep = '#54172c', red = '#ad2332', scarlet = '#eb4331'
 const skin = '#ff9560', hot = '#f35832', shade = '#ac3233', gold = '#ffbd41'
@@ -51,6 +52,8 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
   const breath = a.kind === 'furnace' && a.age >= a.windup - .32 && a.age < a.open
   const grimace = recoil > .18 || exhausted
   const iris = Math.round((hero.x - 480) / 145)
+  const boiling = faceStage(heat) === 5
+  const strain = clamp((heat - 200/3) / (90 - 200/3), 0, 1)
   // Войлочная шапка с петлёй и кокардой.
   shape(c, scarlet, [-5,-34,-6,-41,-3,-44,3,-44,6,-41,4,-34,1,-34,2,-41,-2,-41,-1,-34], ink)
   shape(c, linen, [-42,-11,-33,-18,-29,-28,-20,-34,-8,-37,13,-36,24,-32,31,-24,35,-17,42,-12,41,-6,-41,-6], ink, 3)
@@ -60,18 +63,23 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
   shape(c, red, [-42,-11,-29,-15,-12,-17,12,-17,29,-15,42,-11,43,-6,17,-10,-17,-10,-43,-6], ink)
   shape(c, gold, [-39,-10,-23,-14,-4,-15,22,-14,38,-10,20,-12,-20,-12])
   shape(c, red, [0,-34,3,-27,11,-26,5,-21,7,-14,0,-18,-7,-14,-5,-21,-11,-26,-3,-27], deep, 2)
-  shape(c, scarlet, [0,-33,2,-26,8,-25,1,-23,-5,-18,-4,-22,-8,-25,-2,-25])
+  shape(c, boiling ? light : scarlet, [0,-33,2,-26,8,-25,1,-23,-5,-18,-4,-22,-8,-25,-2,-25])
   box(c, gold, -2,-26,3,2)
+  if (!exhausted) {
+    c.save()
+    c.globalAlpha = strain * (.72 + .28*Math.sin(time*10))
+    shape(c, boiling ? '#fff79b' : gold, [0,-33,3,-26,10,-25,4,-21,6,-15,0,-19,-6,-15,-4,-21,-10,-25,-3,-26])
+    c.restore()
+  }
 
   // Обожжённые щёки, уши, глаза под массивными бровями.
-  const boiling = heat >= 90
   shape(c, boiling ? scarlet : hot, [-37,-6,-23,-10,23,-10,37,-6,35,15,20,27,0,32,-21,26,-35,16], ink, 3)
   mirror(c, side => {
     shape(c, shade, [32,1,39,-3,45,0,46,7,40,13,34,11], ink, 3)
     shape(c, skin, [38,1,42,0,45,3,43,7,42,4,39,4,37,8])
     shape(c, deep, [29,-7,38,-6,34,12,30,9,28,3])
     shape(c, boiling ? hot : skin, [3,-7,24,-9,27,2,31,6,25,11,19,8,9,12,3,7])
-    shape(c, shade, [5,3,11,4,20,0,29,2,23,7,16,6,10,9])
+    shape(c, boiling ? deep : shade, [5,3,11,4,20,0,29,2,23,7+strain*2,16,6+strain*2,10,9])
     shape(c, ink, [3,4,7,-3,22,-7,28,-5,25,2,19,6,10,6])
     if (!grimace) {
       const glow = a.age >= a.windup - .3 && a.age < a.open
@@ -82,7 +90,7 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
     } else {
       shape(c, hot, [6,4,18,-2,27,1,16,1])
     }
-    shape(c, linen, [2,-3,18,-11,29,-11,25,-8,31,-9,27,-4,16,-2,5,4], ink, 2)
+    shape(c, linen, [2,-3,18,-11,29,-11,25,-8,31,-9,27,-4,16,-2+strain,5,3+2*strain], ink, 2)
     shape(c, ash, [5,1,25,-6,20,-3,5,4])
     shape(c, deep, [1,-3,2,-8,6,-9,3,-7])
     if (boiling && !grimace) {
@@ -95,10 +103,17 @@ function face(c, { time, rage, hero, attack: a }, recoil, exhausted, heat) {
     }
     box(c, amber, 24,5,4,2)
     box(c, red, 26,8,3,1)
+    // Капли поочерёдно стекают из-под шапки к усам.
+    const drop = (time*13 + side*6 + 13) % 23
+    if (drop < 12 + strain*4) {
+      const y = Math.round(drop)-5
+      box(c, deep, 31,y,3,4)
+      box(c, light, 31,y-1,2,4)
+    }
   })
   // Борода отстаёт от лица на один взмах.
   c.save()
-  c.translate(0, Math.round(Math.sin(time * 6) + (breath ? 3 : 0)))
+  c.translate(0, Math.round(Math.sin(time * 6) + (breath ? 3 : strain * (1 + Math.sin(time*10)))))
   shape(c, ash, [-36,7,-29,12,-18,11,0,15,18,11,29,12,36,7,37,19,33,17,32,28,28,25,24,35,19,32,14,39,10,36,1,45,-8,39,-13,41,-21,33,-25,35,-31,25,-33,26,-37,16,-35,17], ink, 3)
   shape(c, amber, [-35,10,-31,14,-17,12,0,17,18,12,34,11,34,18,29,16,27,26,22,22,21,31,16,28,11,35,9,31,1,41,-3,37,-4,33,-8,36,-16,29,-16,34,-23,25,-25,30,-31,20,-33,20])
   shape(c, linen, [-29,16,-15,12,7,19,26,13,25,21,19,20,14,29,14,23,6,32,3,29,-1,37,-4,28,-6,32,-14,22,-13,28,-22,21,-25,24])

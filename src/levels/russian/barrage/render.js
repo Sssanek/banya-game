@@ -306,7 +306,7 @@ function rushLane(c, arena, boss, hero) {
   c.restore()
 }
 
-function drawBoss(c, { boss, time, impacts }) {
+function drawBoss(c, { boss, time, impacts }, heat) {
   const { dir, charge, swing, attack, x, y, lift } = boss
   const broom = attack?.kind === 'rush'
   const bucket = attack?.kind === 'bucket'
@@ -323,7 +323,7 @@ function drawBoss(c, { boss, time, impacts }) {
   const wind = attack && !bucket && !attack.released
     ? Math.max(0, 1 - (attack.warning - attack.age) / .12) : 0
   const tip = drawBather(c, snap(x), snap(y-lift), {
-    ...boss.motion, time, boss:true, gear, flip:dir < 0, scale:1.12, lift,
+    ...boss.motion, time, heat, boss:true, gear, flip:dir < 0, scale:1.12, lift,
     charge:charge*(1-wind), swing:Math.max(swing, wind),
     released:attack?.released, rush:broom, hurt:pulse ? .13 : 0,
   })
@@ -340,7 +340,7 @@ function drawBoss(c, { boss, time, impacts }) {
   c.restore()
 }
 
-function drawHero(c, { hero, boss, time, hat, shot, splash }) {
+function drawHero(c, { hero, boss, time, hat, shot, splash }, heat) {
   // Брызги остаются в месте броска, даже если герой сразу сделал рывок.
   const t = (autoShot.period-shot)/.14
   if (splash && t < 1) {
@@ -356,7 +356,7 @@ function drawHero(c, { hero, boss, time, hat, shot, splash }) {
   const scale = 0.625 + (y - 232) / 960
   const aim = (x > boss.x ? -1 : 1) * motion.facing
   const options = {
-    ...motion, time, hat, scale, flip:motion.facing < 0, aim, gear:'ladle', hurt, dash,
+    ...motion, time, heat, hat, scale, flip:motion.facing < 0, aim, gear:'ladle', hurt, dash,
     ...castPose(shot),
   }
   c.save()
@@ -434,7 +434,7 @@ function impact(c, effect) {
   caption(c, label, snap(labelX), snap(y - (hurt ? 46 : 0) - 78 * age), hurt ? '#ff9757' : mint, 12)
 }
 
-export function drawBarrage(c, state) {
+export function drawBarrage(c, state, heat = {}) {
   const { time, drops, boss, impacts } = state
   const { attack, charge } = boss
   const flight = attack?.kind === 'bucket' && bucketFlight(attack, boss)
@@ -445,8 +445,8 @@ export function drawBarrage(c, state) {
   if (attack?.kind === 'fan' && !attack.released) drawFan(c, attack, charge)
   if (attack?.kind === 'bucket') bucketTarget(c, arena, attack, flight)
   if (attack?.kind === 'rush') rushLane(c, arena, boss, state.hero)
-  drawBoss(c, state)
-  drawHero(c, state)
+  drawBoss(c, state, heat.boss)
+  drawHero(c, state, heat.player)
   if (attack?.kind === 'bucket') drawBucket(c, attack, boss, flight)
   for (const effect of impacts) impact(c, effect)
   for (const drop of drops) drawDrop(c, drop)

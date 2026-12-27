@@ -98,9 +98,10 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
     // Награда уже сохранена, даже если во время финала выйти в лобби.
     if (won && game.drawVictory) {
       const start = performance.now()
+      const heat = { player: state.player, boss: state.boss }
       function victory(now) {
         const progress = Math.min(1, (now - start) / 1400)
-        game.drawVictory(ctx, progress)
+        game.drawVictory(ctx, progress, heat)
         if (progress < 1) animation = requestAnimationFrame(victory)
         else showResult(won, coins)
       }
@@ -182,8 +183,9 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
       }
       drawBath(ctx, state.phase, now / 1000)
       ctx.save()
-      if (transition) interlude(ctx, state.phase, gear.hat, transition, now / 1000)
-      else game.draw(ctx, { player: state.player, boss: state.boss })
+      const heat = { player: state.player, boss: state.boss }
+      if (transition) interlude(ctx, state.phase, gear.hat, transition, now / 1000, heat)
+      else game.draw(ctx, heat)
       ctx.restore()
       waterAge += dt
       drawWater(ctx, waterAge)
@@ -212,12 +214,12 @@ export function runBattle(root, { level, gear, phase, practice, retryPhase, leav
   return stop
 }
 
-function interlude(ctx, phase, hat, remaining, time) {
+function interlude(ctx, phase, hat, remaining, time, heat) {
   const jump = phase > 1 ? 61 * Math.max(0, (remaining - 1.15) / 0.5) ** 2 : 0
   const y = 352 - (phase - 1) * 61 + jump
   const enter = phase === 1 ? Math.max(0, (remaining - 1) / .65) : 0
-  drawBather(ctx, 375 - 400*enter, y + 60*enter, { hat, broom: false, time, walk: +!!enter, seated: !enter })
-  drawBather(ctx, 567, y, { boss: true, flip: true, scale: 1.1, broom: false, seated: true, time })
+  drawBather(ctx, 375 - 400*enter, y + 60*enter, { heat: heat.player, hat, broom: false, time, walk: +!!enter, seated: !enter })
+  drawBather(ctx, 567, y, { heat: heat.boss, boss: true, flip: true, scale: 1.1, broom: false, seated: true, time })
   if (enter) return
   ctx.translate(370, Math.max(85, y - 170))
   const scale = Math.min(1, (1.66 - remaining) * 3)

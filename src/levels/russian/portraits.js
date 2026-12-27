@@ -1,9 +1,11 @@
+import { faceStage } from '../../art/face-stage.js'
+
 // Крупный план для реплик. Сохраняем исходную посадку глаз, рта и шапки,
 // чтобы анимация речи и жара не зависела от пропорций игрового спрайта.
-function portraitBase(ctx, boss, hat) {
+function portraitBase(ctx, boss, hat, skin, shadow) {
   ctx.save()
   ctx.lineCap = ctx.lineJoin = 'round'
-  const ink = '#281d21', skin = '#ffc293', shadow = '#d77753'
+  const ink = '#281d21'
   const cloth = boss ? '#cc482a' : '#20887d'
   const accent = boss ? '#ffb445' : '#82f3cf'
   function shape(d, fill, width = 2.2, stroke = ink) {
@@ -35,14 +37,15 @@ function portraitBase(ctx, boss, hat) {
 }
 
 export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
-  const stage = heat >= 90 ? 3 : heat >= 65 ? 2 : heat >= 33 ? 1 : 0
+  const stage = faceStage(heat)
   const angry = boss && shelf === 3
   const beat = Math.floor(time * 12)
-  const jaw = talking ? [0, 2, 4, 1, 3][beat % 5] : stage === 3 ? 2 : 0
+  const breath = Math.sin(time * (stage === 5 ? 11 : 8))
+  const jaw = talking ? [0, 2, 4, 1, 3][beat % 5] : stage >= 4 ? Math.round(2 + breath*2) : 0
   const ink = '#291b20'
-  const cheek = ['#ffbd8d', '#ef976c', '#da694b', '#bc4435'][stage]
-  const shadow = ['#b85e40', '#a64732', '#92352f', '#76232a'][stage]
-  const light = ['#ffda9c', '#ffc186', '#ff9b6a', '#fa7847'][stage]
+  const cheek = ['#ffbd8d', '#ffa878', '#ef976c', '#eb805a', '#da694b', '#bc4435'][stage]
+  const shadow = ['#b85e40', '#b25639', '#a64732', '#993530', '#862936', '#651d30'][stage]
+  const light = ['#ffda9c', '#ffd08f', '#ffc186', '#ffae76', '#ff9b6a', '#fa7847'][stage]
   const path = (fill, d) => {
     c.fillStyle = fill
     c.fill(new Path2D(d))
@@ -51,11 +54,13 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
   c.beginPath()
   c.rect(0, 0, 60, 64)
   c.clip()
-  c.fillStyle = boss ? angry ? '#661c16' : '#873120' : '#174e49'
+  c.fillStyle = boss ? angry ? '#661c16' : '#873120' : stage >= 4 ? '#252136' : '#174e49'
   c.fillRect(0, 0, 60, 64)
-  c.translate(29, 106 - Math.round(jaw * .45 + Math.sin(time * 4) * (stage ? 1 : .4)))
+  const slump = !boss && stage >= 4 ? (stage-3)*2 : 0
+  c.translate(29, 106 + slump - Math.round(jaw * .45 + Math.sin(time * 4) * (stage ? 1 : .4)))
+  if (slump) c.rotate(-.018 * slump)
   c.scale(.86, .86)
-  portraitBase(c, boss, boss ? null : hat)
+  portraitBase(c, boss, boss ? null : hat, cheek, shadow)
 
   // Срез скулы, тень от шапки и щетина.
   path(cheek, 'M-16 -86L-2 -90L25 -90L26 -80L23 -72L15 -69L-5 -69L-16 -74Z')
@@ -71,20 +76,48 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
     path(ink,'M-16 -73L-12 -69L-15 -70ZM-9 -68L-6 -65L-9 -66ZM-3 -66L-1 -63L-4 -64ZM10 -64L12 -62L9 -62Z')
   }
 
-  // В финале дед хмурится, в обычных репликах глаза круглые, как у спрайтов.
-  if (angry) {
+  // Спокойный взгляд остаётся только в начале схватки.
+  const blink = beat % 25 === 17
+  if (stage === 1 && !angry) {
+    path(ink,'M-11 -84L-6 -88L4 -87L4 -85L-6 -86ZM15 -86L25 -88L24 -85L16 -83Z')
+    if (boss) path('#fff1c1','M-12 -84L-6 -89L5 -88L-5 -87ZM15 -87L26 -89L24 -87L16 -85Z')
+    path(ink,'M-6 -82H4V-80H-5ZM16 -82L24 -84V-82L17 -80Z')
+    if (!blink) path(ink,'M-1 -81H3V-77H0ZM20 -82H23V-78H20Z')
+  } else if (stage || angry) {
+    const scowl = angry || (boss && stage >= 2) || stage === 3
+    const spent = !boss && stage >= 4
     path(shadow,'M-11 -82L4 -81L5 -78L-3 -77ZM16 -83L25 -84L23 -79L18 -79Z')
-    path('#734036','M-6 -78L4 -78L0 -76ZM18 -78L25 -80L23 -77ZM-11 -80L-6 -79L-12 -78Z')
-    path(ink,'M-12 -87L-4 -88L7 -83L6 -80L-4 -83ZM15 -84L25 -90L26 -86L15 -80ZM8 -88L11 -84L10 -81Z')
-    path('#dfca9f','M-12 -88L-3 -89L6 -84L-3 -86ZM16 -85L24 -90L24 -88L17 -84Z')
-    path(ink,'M-5 -83L5 -82L4 -79L-2 -79ZM16 -82L24 -85L23 -80L17 -79Z')
-    path(stage === 3 ? '#ffda65' : '#ffa43d','M-3 -82L2 -81L1 -80L-2 -80ZM17 -81L20 -82L20 -80L18 -80Z')
+    if (stage >= 2) path('#622635','M-6 -78L4 -78L0 -76ZM18 -78L25 -80L23 -77ZM-11 -80L-6 -79L-12 -78Z')
+    if (stage >= 3) path(shadow,'M-9 -72L-2 -75L-5 -70ZM20 -74L26 -77L24 -72ZM3 -88L9 -85L5 -85Z')
+    if (spent) {
+      path(ink,'M-11 -84L2 -88L6 -86L-3 -84L-9 -82ZM15 -87L19 -88L26 -85L24 -83L17 -85Z')
+      path(shadow,'M-11 -82L4 -84L5 -80L2 -76L-7 -77ZM16 -84L24 -83L24 -78L18 -76Z')
+    } else {
+      path(ink,scowl
+        ? 'M-12 -87L-4 -88L7 -83L6 -80L-4 -83ZM15 -84L25 -90L26 -86L15 -80ZM8 -88L11 -84L10 -81Z'
+        : 'M-11 -87L-5 -87L6 -85L5 -82L-7 -84ZM15 -86L26 -89L24 -86L16 -83Z')
+      if (boss) path('#fff1c1',scowl
+        ? 'M-12 -88L-3 -89L6 -84L-3 -86ZM16 -85L24 -90L24 -88L17 -84Z'
+        : 'M-12 -87L-6 -89L6 -86L-5 -87ZM15 -86L24 -90L23 -88L16 -85Z')
+    }
+    path(ink, spent || blink
+      ? 'M-7 -81L4 -81L4 -79L-4 -79ZM16 -82L24 -83L22 -80L17 -80Z'
+      : 'M-6 -83L5 -82L4 -78L-3 -79ZM16 -82L24 -85L23 -80L17 -79Z')
+    if (!blink || angry) {
+      if (spent) path('#ffd394',stage === 5 ? 'M17 -81L21 -82L21 -80L18 -80Z' : 'M-3 -80H1V-79H-3ZM17 -81L21 -82L21 -80L18 -80Z')
+      else path(angry ? '#ffb436' : '#ffedc0','M-4 -82L2 -81L1 -79L-2 -80ZM17 -81L21 -83L20 -80L18 -80Z')
+    }
+    if (angry && stage === 5) {
+      path('#ff542a','M2 -81L-11 -83L-20 -86L-13 -81L0 -79ZM17 -82L31 -88L26 -82L18 -79Z')
+      path('#fff598','M2 -82L-11 -82L-1 -79L2 -79ZM17 -81L26 -84L19 -79L17 -79Z')
+      path('#ffd345','M12 -112L14 -108L17 -108L14 -105L15 -102L12 -104L9 -102L10 -106L7 -108L11 -108Z')
+    }
   } else {
     path(boss ? '#fff5d7' : '#65352e',
       'M-10 -83Q-6 -90 4 -85Q-3 -86 -10 -81ZM15 -86Q21 -91 25 -85Q20 -87 15 -84Z')
-    path(stage > 1 ? '#bc4435' : '#fa775f',
+    path('#fa775f',
       'M-12 -76Q-8 -79 -3 -76Q-7 -71 -12 -76ZM19 -76Q23 -80 27 -77Q25 -73 19 -76Z')
-    if (beat % 25 === 17 || stage === 3) {
+    if (blink) {
       path(ink,'M-5 -79Q-1 -85 4 -79L4 -77Q-1 -81 -5 -77ZM16 -79Q20 -85 24 -79L24 -77Q20 -81 16 -77Z')
     } else {
       for (const x of [0,20]) {
@@ -102,20 +135,22 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
   path(ink,'M5 -76L9 -75L16 -76L14 -74L7 -74Z')
   const y = boss ? -66 : -69
   c.translate(0, y)
-  if (angry) {
-    path(ink,'M-2 1L3 -1L14 -2L19 1L14 0L0 3Z')
-    c.fillStyle = ink
-    c.fillRect(0, 0, 16, jaw + 2)
-    c.fillStyle = '#f8ddb2'
-    c.fillRect(2, 0, 11, 2)
+  if (stage || angry) {
+    path(ink,stage === 1 ? 'M-4 -3L2 0L16 -1L14 1L0 2Z' : 'M-3 1L2 -1L14 -2L19 1L13 0L1 3Z')
+    if (jaw || stage >= 2 || angry) {
+      const open = jaw + (stage >= 4 ? 4 : 2)
+      path(ink,`M-1 0L14 -1L18 1L15 ${open}L3 ${open+1}Z`)
+      path('#ffe2b1','M1 0L14 -1L16 1L11 1L10 2L2 2Z')
+      if (open > 4) path('#cd5041',`M4 ${open}L9 ${open-2}L14 ${open-1}L12 ${open}Z`)
+    }
   } else {
     path(ink, `M-2 -2Q8 2 19 -2Q9 ${6+2*jaw} -2 -2Z`)
     if (jaw > 1) path('#ff9470', `M3 2Q8 0 14 2Q9 ${2+2*jaw} 3 2Z`)
   }
   c.translate(0, -y)
   // Мелкие блики пота у виска и на щеке вместо крупных капель.
-  for (let i = 0; i < stage; i++) {
-    const x = [-14, 24, -7][i], drop = (beat + i * 6) % 18
+  for (let i = 0; i < Math.min(stage, 3); i++) {
+    const x = [-15, 25, -8][i], drop = (beat + i * 6) % 18
     if (drop > 13) continue
     c.fillStyle = '#562c2b'
     c.fillRect(x, -84 + drop, 2, 4)

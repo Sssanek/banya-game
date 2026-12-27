@@ -22,6 +22,6 @@ export function createPhase({ hat, random } = {}) {
       boss(elapsed, moving ? Math.sign(elder.x - bossX) : elder.dir, 1.22)
       return result
     },
-    draw: ctx => drawDuel(ctx, state, hat),
+    draw: (ctx, heat) => drawDuel(ctx, state, hat, heat),
   }
 }

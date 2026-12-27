@@ -15,7 +15,7 @@ export function createPhase({ hat, random } = {}) {
       steps(dt, state.hero.dash ? state.hero.dir : horizontal(input), .79)
       return result
     },
-    draw: (ctx, heat) => drawFinale(ctx, state, hat, heat?.boss ?? 200/3),
-    drawVictory: (ctx, progress) => drawFinale(ctx, state, hat, 100, progress),
+    draw: (ctx, heat) => drawFinale(ctx, state, hat, heat),
+    drawVictory: (ctx, progress, heat) => drawFinale(ctx, state, hat, heat, progress),
   }
 }

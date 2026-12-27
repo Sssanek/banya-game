@@ -113,5 +113,5 @@ export function createPhase({ hat } = {}) {
     return action
   }
 
-  return { update, draw: ctx => drawBarrage(ctx, state) }
+  return { update, draw: (ctx, gauges) => drawBarrage(ctx, state, gauges) }
 }

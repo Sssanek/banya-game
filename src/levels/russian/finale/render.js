@@ -183,7 +183,7 @@ function prompt(c, { attack:a, hero, strike }) {
   }
 }
 
-function drawHero(c, state, hat) {
+function drawHero(c, state, hat, heat) {
   const { hero, time, trail, strike } = state
   const x = Math.round(hero.x), y = Math.round(floor - hero.h)
   const { facing } = hero.motion
@@ -199,7 +199,7 @@ function drawHero(c, state, hat) {
   }
   c.globalAlpha = 1
   drawBather(c, x, y, {
-    ...hero.motion, hat, flip:facing < 0, time, scale:.79, swing, aim, lift:hero.h,
+    ...hero.motion, hat, heat, flip:facing < 0, time, scale:.79, swing, aim, lift:hero.h,
     hurt:hero.hurt, shadow:false, dash:hero.dash,
   })
   rect(c,ink,x-29,416,58,10)
@@ -251,7 +251,7 @@ function answer(c, { strike, impacts }) {
   }
 }
 
-export function drawFinale(c, state, hat, bossHeat, ending = 0) {
+export function drawFinale(c, state, hat, heat = {}, ending = 0) {
   const { attack, time, rage, hero, strike } = state
   const t = time + ending
   const elapsed = attack.age - attack.windup
@@ -265,13 +265,13 @@ export function drawFinale(c, state, hat, bossHeat, ending = 0) {
   c.scale(zoom,zoom)
   c.translate(-480,-240)
   drawInferno(c,t,rage)
-  drawGiant(c,state,bossHeat,ending)
+  drawGiant(c,state,heat.boss ?? (ending ? 100 : 200/3),ending)
   drawDeck(c,t,rage)
   if (!ending) danger(c,state)
   if (ending) {
     const landed = { ...hero, motion:{ ...hero.motion, walk:0, flow:0, turn:0, land:0 }, dash: 0, hurt: 0, h: Math.max(0, hero.h - 800 * ending ** 2) }
-    drawHero(c,{ time:t, hero:landed, trail:[] },hat)
-  } else drawHero(c,state,hat)
+    drawHero(c,{ time:t, hero:landed, trail:[] },hat,heat.player)
+  } else drawHero(c,state,hat,heat.player)
   drawEmbers(c,t,rage)
   if (ending) {
     for (let i = 0; i < 8; i++) {
