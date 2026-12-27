@@ -116,6 +116,46 @@ test('Дед сближается, предупреждает замахом и 
   assert.deepEqual(hits, ['player'])
 })
 
+test('У второго удара свой замах, из связки можно выйти на Shift даже после попадания', () => {
+  for (const fps of [30, 60, 120]) {
+    for (const dodge of [false, true]) {
+      const { state, frame, hits, until } = duel(fps)
+      until(() => state.followUp)
+      const first = state.boss.strikeKind
+      const start = state.time
+      assert.deepEqual(hits, ['player'])
+      until(() => state.attack)
+      const second = state.attack
+      assert.ok(state.time - start >= .28 && state.time - start < .32)
+      assert.ok(second.followUp && second.windup >= .43)
+      assert.notEqual(second.kind, first)
+      until(() => second.until < .36)
+      assert.deepEqual(hits, ['player'])
+      if (dodge) frame('ShiftLeft')
+      until(() => !state.attack)
+      assert.equal(state.followUp, false, 'У деда не бывает тройного удара')
+      assert.deepEqual(hits, dodge ? ['player'] : ['player', 'player'])
+    }
+  }
+})
+
+test('Дальний рывок деда накрывает отмеченное место, цель зафиксирована при замахе', () => {
+  const { state, update } = createDuel(() => .5)
+  const hits = []
+  state.hero.x = 205
+  state.boss.x = 940
+  const input = { down:() => false, pressed:() => false }
+  const frame = () => update(1/60, input, (target, amount) => hits.push([target, amount]))
+  for (let i = 0; i < 60 && !state.attack; i++) frame()
+  const rush = state.attack
+  assert.equal(rush.kind, 'rush')
+  assert.ok(rush.from - rush.to > 300)
+  assert.deepEqual(hits, [])
+  for (let i = 0; i < 60 && state.attack; i++) frame()
+  assert.equal(state.boss.x, rush.to)
+  assert.deepEqual(hits, [['player', 1.53]])
+})
+
 test('Двойное нажатие даёт рывок сквозь летящий уголь', () => {
   const { state, frame, hits } = duel()
   frame('KeyD')

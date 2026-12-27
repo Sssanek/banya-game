@@ -18,16 +18,17 @@ const attacks = {
   heavy: { windup: 0.21, duration: 0.78, reach: 201, power: 0.73 },
   air:   { windup: 0.09, duration: 0.63, reach: 186, power: 0.66 },
 }
-const bossPower = { swat: .89, sweep: 1.07, rush: 1.22, slam: 1.48, bucket: 1.36, coal: 1.02 }
+const bossPower = { swat: 1.12, sweep: 1.34, rush: 1.53, slam: 1.85, bucket: 1.70, coal: 1.28 }
+const windups = { sweep:.63, rush:.71, slam:.87, swat:.43 }
 
 export function createDuel(random = Math.random) {
   const hero = { x: 334 * pace, h: 0, vy: 0, vx: 0, axis: 0, dir: 1, hurt: 0, dash: 0, cooldown: 0, swing: 0 }
   const boss = { x: 822 * pace, h: 0, dir: -1, walk: 0, hurt: 0, swing: 0, strike: 0 }
   const f = {
     hero, boss, time: 0, fx: [], freeze: 0,
-    action: null, attack: null, prop: null, dust: [],
+    action: null, attack: null, followUp: false, prop: null, dust: [],
   }
-  let nextMove = 0.84, nextProp = 3 + random() * 2, prevMove = ''
+  let nextMove = .8, nextProp = 3 + random() * 2, prevMove = ''
   let tap = 0, tapWindow = 0, jumpBuffer = 0, strongBuffer = 0, lightBuffer = 0
   let retreat = 0, hurtGuard = 0, airUsed = false, vault = 0
   let dashBuffer = 0, reaction
@@ -217,6 +218,24 @@ export function createDuel(random = Math.random) {
     f.prop = null
   }
 
+  function prepareAttack() {
+    // После первого взмаха дед заново выбирает сторону. На замахе цель уже зафиксирована.
+    const distance = gap()
+    const followUp = f.followUp
+    f.followUp = false
+    const options = distance > 238 ? ['slam','rush'] : ['sweep','rush','slam','swat']
+    const choices = options.filter(kind => kind !== prevMove)
+    const kind = choices[Math.floor(random() * choices.length)]
+    const windup = followUp ? Math.max(.43, windups[kind] - .15) + random() * .1
+      : windups[kind] + random() * .18
+    const lunge = kind === 'rush' ? Math.min(390, Math.max(0, distance - 91)) : 0
+    f.attack = {
+      kind, followUp, windup, until:windup, target:hero.x,
+      from:boss.x, to:boss.x + boss.dir * lunge,
+    }
+    prevMove = kind
+  }
+
   function opponent(dt, hit) {
     const start = boss.x
     boss.swing = 0
@@ -227,13 +246,8 @@ export function createDuel(random = Math.random) {
       boss.x = bossX(boss.x + boss.dir * speed * dt)
       nextMove -= dt
       if (nextMove <= 0 && !f.prop) {
-        if (nextProp <= 0) return throwProp()
-        const options = (gap() > 280 ? ['slam','rush'] : ['sweep','rush','slam','swat'])
-          .filter(name => name !== prevMove)
-        const kind = options[Math.floor(random() * options.length)]
-        const windup = { sweep: .63, rush: .71, slam: .87, swat: .43 }[kind] + random() * .18
-        f.attack = { kind, windup, until: windup, from: boss.x, target: hero.x }
-        prevMove = kind
+        if (!f.followUp && nextProp <= 0) return throwProp()
+        prepareAttack()
       }
     } else {
       const a = f.attack
@@ -245,8 +259,7 @@ export function createDuel(random = Math.random) {
         boss.h = 160 * Math.sin(Math.PI * t)
         boss.x = bossX(a.from + (a.target - dir * 90 - a.from) * t)
       } else if (a.kind === 'rush') {
-        const distance = Math.min(230, Math.max(0, Math.abs(a.from - a.target) - 91))
-        boss.x = a.from + dir * distance * Math.max(0, (t - 0.68) / 0.32)
+        boss.x = a.from + (a.to - a.from) * Math.max(0, (t - .62) / .38)
       }
       if (a.until <= 0) {
         boss.h = 0
@@ -260,8 +273,10 @@ export function createDuel(random = Math.random) {
         boss.strike = 0.26
         boss.strikeKind = a.kind
         f.attack = null
-        nextMove = 0.63 + random() * 0.56
-        retreat = random() < .45 ? .21 + random() * .21 : 0
+        // Не продолжаем двойку третьим ударом и не накладываем её на бросок.
+        f.followUp = !a.followUp && nextProp > .3 && random() < .4
+        nextMove = f.followUp ? .28 : .48 + random() * .44
+        retreat = !f.followUp && random() < .45 ? .18 + random() * .16 : 0
       }
     }
     if (boss.strike > 0) {

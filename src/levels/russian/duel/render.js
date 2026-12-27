@@ -47,7 +47,8 @@ function dodge({ hero, boss, attack, prop }) {
   if (!attack || (hero.x - boss.x) * boss.dir < 0) return
   const room = roomBehind(hero, boss)
   if (attack.kind === 'rush') {
-    if (Math.abs(hero.x - boss.x) > dashSpeed * dashDuration || hero.cooldown || !room) {
+    // Подсказка дальнего рывка сохраняется, пока дед летит в сторону игрока.
+    if (Math.abs(hero.x - attack.from) > dashSpeed * dashDuration || hero.cooldown || !room) {
       if (attack.until > .54) return ['', 'ДЕД РАЗОГНАЛСЯ!']
       return ['W', 'ПРЫГАЙ!']
     }
@@ -145,6 +146,25 @@ function warning(c, x, half, progress) {
   c.fillRect(x - half, floor + 6, half * 2 * progress, 4)
 }
 
+// Знак загорается ещё во время первого удара и держится до конца второго замаха.
+function secondStrike(c, boss, time) {
+  c.save()
+  c.translate(Math.round(boss.x), Math.round(Math.max(103, floor - boss.h - 205) + Math.sin(time*20)*3))
+  const glow = Math.sin(time*22) > 0
+  for (const x of [-15, 3]) {
+    c.fillStyle = '#2c0f1d'
+    c.fillRect(x-3,-20,20,40)
+    c.fillStyle = '#ed3633'
+    c.fillRect(x,-17,14,23)
+    c.fillRect(x,9,13,9)
+    c.fillStyle = glow ? '#fffbc9' : '#ffba35'
+    c.fillRect(x+2,-17,10,14)
+    c.fillRect(x+3,-3,8,7)
+    c.fillRect(x+2,9,9,6)
+  }
+  c.restore()
+}
+
 function hazard(c, p, time) {
   const t = p.age - p.warning
   if (p.kind === 'bucket') {
@@ -183,11 +203,13 @@ function fighter(c, actor, boss, time, heat, hat, action, attack) {
   }
   c.save()
   c.translate(x, floor - h)
-  if (dash) {
-    const behind = -Math.sign(actor.vx)
+  const rush = attack?.kind === 'rush' && attack.until < attack.windup * .38 && Math.abs(attack.to - attack.from) > 70
+  if (dash || rush) {
+    const behind = rush ? -dir : -Math.sign(actor.vx)
+    const progress = rush ? 1 - attack.until / (attack.windup * .38) : 1 - actor.dash / dashDuration
     for (let i = 0; i < 8; i++) {
-      const t = (1 - actor.dash / dashDuration + i * .39) % 1
-      c.fillStyle = i % 2 ? '#6bf4cd82' : '#fff8cdad'
+      const t = (progress + i * .39) % 1
+      c.fillStyle = i % 2 ? (rush ? '#ff7546bf' : '#6bf4cd82') : '#fff8cdad'
       c.fillRect(behind * (24 + 100 * t), -12 - i * 13, behind * (58 - 46 * t), i % 3 + 2)
     }
   }
@@ -222,7 +244,8 @@ export function drawDuel(ctx, f, hat, heat = {}) {
     if (attack.kind === 'slam') warning(ctx, attack.target, 114, t)
     else {
       const half = attack.kind === 'swat' ? 90 : 119
-      warning(ctx, boss.x + boss.dir * half, half, t)
+      const origin = attack.kind === 'rush' ? attack.to : boss.x
+      warning(ctx, origin + boss.dir * half, half, t)
     }
   }
   for (const d of f.dust) {
@@ -244,6 +267,7 @@ export function drawDuel(ctx, f, hat, heat = {}) {
   }
   if (f.prop) hazard(ctx, f.prop, time)
   for (const event of f.fx) drawImpact(ctx, event)
+  if (f.followUp || attack?.followUp) secondStrike(ctx, boss, time)
   ctx.restore()
   for (const event of f.fx) heatPopup(ctx, event, view)
   const last = f.fx.at(-1)
