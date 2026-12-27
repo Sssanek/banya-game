@@ -1,3 +1,4 @@
+import { createPortrait } from '../portraits.js'
 import { followSteps, horizontal } from '../../../art/sprites/motion.js'
 import { createDuel } from './fight.js'
 import { drawDuel } from './render.js'
@@ -22,6 +23,7 @@ export function createPhase({ hat, random } = {}) {
       boss(elapsed, moving ? Math.sign(elder.x - bossX) : elder.dir, 1.22)
       return result
     },
+    drawPortrait: createPortrait(state),
     draw: (ctx, heat) => drawDuel(ctx, state, hat, heat),
   }
 }

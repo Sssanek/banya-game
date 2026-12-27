@@ -1,6 +1,8 @@
+import { createPortrait } from '../portraits.js'
 import { followSteps, horizontal } from '../../../art/sprites/motion.js'
 import { createFinale } from './fight.js'
-import { drawFinale, drawFinalPortrait } from './render.js'
+import { drawFinale } from './render.js'
+import { drawGiantPortrait } from './giant.js'
 
 export const title = 'Последний пар'
 export const hint = 'A/D бег · W прыжок · Shift рывок · Подойди к деду и держи пробел · В ответ — крит'
@@ -16,7 +18,7 @@ export function createPhase({ hat, random } = {}) {
       return result
     },
     draw: (ctx, heat) => drawFinale(ctx, state, hat, heat),
-    drawPortrait: (ctx, speaker) => drawFinalPortrait(ctx, state, speaker),
+    drawPortrait: createPortrait(state, drawGiantPortrait),
     drawVictory: (ctx, progress, heat) => drawFinale(ctx, state, hat, heat, progress),
   }
 }

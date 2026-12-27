@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drawBather } from '../bather.js'
+import { createPhase as duel } from '../../levels/russian/duel/index.js'
+import { createPhase as barrage } from '../../levels/russian/barrage/index.js'
+import { createPhase as finale } from '../../levels/russian/finale/index.js'
+import { drawGiantPortrait } from '../../levels/russian/finale/giant.js'
+import { createFinale } from '../../levels/russian/finale/fight.js'
 
 test.beforeEach(t => {
   t.after(() => {
@@ -53,6 +58,51 @@ test('Мимика обоих бойцов меняется на пяти пор
     assert.deepEqual(draw(100), draw(90))
     assert.deepEqual(draw(36-15), draw(15))
     assert.deepEqual(draw(0), cold)
+  }
+})
+
+test('На всех полках портрет повторяет спрайт бойца с его жаром, шапкой и движением рта', () => {
+  let frame
+  const ctx = {
+    save() {}, restore() {}, translate() {}, scale() {}, fillRect() {},
+    beginPath() {}, rect() {}, clip() {},
+    drawImage(canvas) { frame = canvas.image.data.slice() },
+  }
+  for (const phase of [duel, barrage, finale]) {
+    const scene = phase({ hat:'felt' })
+    for (const boss of [false, true]) {
+      if (boss && phase === finale) continue // у великана своя геометрия
+      for (const heat of [0, 94]) {
+        const actor = { boss, hat:'felt', heat }
+        for (const talking of [false, true]) {
+          frame = null
+          scene.drawPortrait(ctx, { ...actor, time:.2, talking })
+          const portrait = frame
+          drawBather(ctx, 0, 0, { ...actor, focused:phase === finale, broom:false, jaw:talking ? 4 : 0 })
+          assert.ok(portrait && portrait.every((pixel, i) => pixel === frame[i]))
+        }
+      }
+    }
+  }
+})
+
+test('В репликах финала у деда лицо великана с той же мимикой и искрами при 90%', () => {
+  const scene = finale()
+  const { state } = createFinale()
+  const paths = []
+  const ctx = {
+    save() {}, restore() {}, translate() {}, scale() {}, beginPath() {}, rect() {}, clip() {},
+    closePath() {}, stroke() {}, fill() {}, globalAlpha:1,
+    lineTo(x, y) { paths.push([x, y]) },
+    fillRect(...rect) { paths.push([this.fillStyle, ...rect]) },
+  }
+  for (const heat of [70, 90]) {
+    drawGiantPortrait(ctx, state, heat, 4)
+    const face = paths.splice(0)
+    scene.drawPortrait(ctx, { boss:true, heat, time:.2, talking:true })
+    // В портрете перед самим лицом рисуется огненный фон.
+    assert.deepEqual(paths.slice(-face.length), face)
+    paths.length = 0
   }
 })
 

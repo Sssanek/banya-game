@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createCombo, withFeedback } from './feedback.js'
 import { createDialogue, drawDialogue } from './dialogue.js'
-import { createPhase as createFinale } from './finale/index.js'
 import { lines } from './lines.js'
 
 test('Серия суммирует попадания, хранит последние десять и обрывается от удара', () => {
@@ -61,22 +60,24 @@ test('На каждой полке оба персонажа успевают д
   }
 })
 
-test('В финале и первая реплика, и ответ используют лица полки и жар говорящего', () => {
-  assert.equal(typeof createFinale().drawPortrait, 'function')
+test('На каждой полке первая реплика и ответ получают жар говорящего и шапку героя', () => {
   const ctx = { save() {}, restore() {}, translate() {}, fillRect() {}, fillText() {} }
   const heat = { player: 12, boss: 94 }
-  for (const start of [0, .15]) {
-    const dialogue = createDialogue(3, () => start)
-    dialogue.update(.35)
-    const speakers = []
-    for (let i = 0; i < 2; i++) {
-      drawDialogue(ctx, dialogue.current, 'felt', heat, (_, speaker) => {
-        speakers.push([speaker.boss, speaker.heat, speaker.hat])
-      })
-      dialogue.update(dialogue.current.duration)
+  for (const [index, topic] of ['intro', 'rain', 'fire'].entries()) {
+    for (const first of ['hero', 'boss']) {
+      const start = lines[topic].findIndex(([speaker]) => speaker === first)
+      const dialogue = createDialogue(index + 1, () => (start + .5) / lines[topic].length)
+      dialogue.update(.35)
+      const speakers = []
+      for (let i = 0; i < 2; i++) {
+        drawDialogue(ctx, dialogue.current, 'felt', heat, (_, speaker) => {
+          speakers.push([speaker.boss, speaker.heat, speaker.hat])
+        })
+        dialogue.update(dialogue.current.duration)
+      }
+      const hero = [false, 12, 'felt'], boss = [true, 94, 'felt']
+      assert.deepEqual(speakers, first === 'boss' ? [boss, hero] : [hero, boss])
     }
-    const hero = [false, 12, 'felt'], boss = [true, 94, 'felt']
-    assert.deepEqual(speakers, start ? [boss, hero] : [hero, boss])
   }
 })
 

@@ -1,3 +1,4 @@
+import { createPortrait } from '../portraits.js'
 import { followSteps, horizontal } from '../../../art/sprites/motion.js'
 import { shot } from './cast.js'
 import { createBoss, updateBoss } from './boss.js'
@@ -113,5 +114,9 @@ export function createPhase({ hat } = {}) {
     return action
   }
 
-  return { update, draw: (ctx, gauges) => drawBarrage(ctx, state, gauges) }
+  return {
+    update,
+    draw: (ctx, gauges) => drawBarrage(ctx, state, gauges),
+    drawPortrait: createPortrait(state),
+  }
 }

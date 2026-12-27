@@ -1,4 +1,3 @@
-import { drawPortrait } from './portraits.js'
 import { sfx } from '../../sound.js'
 import { lines } from './lines.js'
 
@@ -58,7 +57,7 @@ export function createDialogue(shelf, random = Math.random) {
   return { update, get current() { return current } }
 }
 
-export function drawDialogue(ctx, line, hat, heat, portrait = drawPortrait) {
+export function drawDialogue(ctx, line, hat, heat, portrait) {
   if (!line) return
   const { age, duration, rows, printed } = line
   const boss = line.speaker === 'boss'

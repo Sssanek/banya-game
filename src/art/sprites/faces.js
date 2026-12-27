@@ -153,9 +153,10 @@ export function head(x, y, { boss, hat, time, hurt, seated, heat, focused, jaw }
   }
   if (jaw) {
     const open = Math.ceil(jaw / 2)
-    box(ink, dx+11, dy+11, 7, 2+open)
-    box(face.w, dx+12, dy+11, 5)
-    box(face.p, dx+13, dy+11+open, 3)
+    const mx = dx + (boss ? 13 : 11), my = dy + (boss ? 13 : 11)
+    box(ink, mx, my, 7, 2+open)
+    box(face.w, mx+1, my, 5)
+    box(face.p, mx+2, my+open, 3)
   }
   const shades = !boss && felt[hat]
   const palette = { ...face, t: cloth.base, T: cloth.rim }
