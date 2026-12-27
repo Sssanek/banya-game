@@ -2,6 +2,7 @@ import { drawBather } from '../../../art/bather.js'
 import { drawAtmosphere } from '../duel/atmosphere.js'
 import { drawImpact } from '../duel/impact.js'
 import { drawProp } from '../duel/props.js'
+import { castPose, shot as autoShot } from './cast.js'
 
 const mint = '#aaffdc'
 const gold = '#ffcd66'
@@ -339,15 +340,24 @@ function drawBoss(c, { boss, time, impacts }) {
   c.restore()
 }
 
-function drawHero(c, { hero, boss, time, hat, shot }) {
+function drawHero(c, { hero, boss, time, hat, shot, splash }) {
+  // Брызги остаются в месте броска, даже если герой сразу сделал рывок.
+  const t = (autoShot.period-shot)/.14
+  if (splash && t < 1) {
+    for (let i = -1; i <= 1; i++) {
+      const px = splash.x + (12*splash.dir + 20*i)*t
+      const py = splash.y - (48-9*Math.abs(i))*t + 33*t*t
+      c.fillStyle = i ? '#5fead4' : '#dcfffc'
+      const size = Math.ceil(4*(1-t))
+      c.fillRect(snap(px), snap(py), size, size)
+    }
+  }
   const { x, y, motion, hurt, dash, dir, cooldown, radius } = hero
   const scale = 0.625 + (y - 232) / 960
   const aim = (x > boss.x ? -1 : 1) * motion.facing
-  const wind = Math.max(0, 1 - shot/.075)
   const options = {
     ...motion, time, hat, scale, flip:motion.facing < 0, aim, gear:'ladle', hurt, dash,
-    swing:Math.max(wind, (shot-.22)/.14),
-    charge:Math.max(0, 1-Math.abs(shot-.075)/.105),
+    ...castPose(shot),
   }
   c.save()
   c.translate(snap(x), snap(y))

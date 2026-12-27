@@ -115,23 +115,40 @@ function fist(x,y) {
 function lead(o,p,c) {
   const { boss, swing = 0, charge = 0, gear, seated, aim = 1 } = o
   const { dx, dy, hip } = p
+  let angle, tilt, water
   let x = dx + (boss ? 22 : 18) + Math.round(3*swing - 4*charge)
   let y = dy + 8 + Math.round(5*swing - 9*charge)
   if (gear === 'bucket') {
     x = 20 + Math.round(3*charge + 5*swing)
     y = -29 - Math.round(14*charge + 10*swing)
   } else if (gear === 'ladle' && boss) {
-    x = Math.round(x + (26-x)*swing)
-    y = Math.round(y + (-24-y)*swing + charge*3)
+    // К моменту удара ковш деда попадает в центр разлёта веера.
+    x += (26-x)*swing + (1-swing)*(2*p.wrist-3*charge)
+    y += (-24-y)*swing + (1-swing)*(3*p.wrist-6*charge)
+    angle = .09*swing + (1-swing)*(-.8 - .65*charge + .23*p.wrist + .08*p.breath)
+    tilt = .72*swing - .45*charge + .12*p.wrist
+    water = 1-swing
   } else if (gear === 'ladle') {
-    const unit = 2 * (o.scale ?? 1)
-    const rest = Math.max(dx+14, 18)
-    // На второй полке капли появляются в 38 px сбоку и 46 px над полом.
-    x = Math.round(rest + (Math.max(dx+8, 38/unit-11) - rest)*swing - charge)
-    y = Math.round((hip-6)*(1-swing) + (3-46/unit)*swing - 2*charge)
+    const { follow = 0, scoop = 0, launchX = 38, launchY = -46 } = o
+    const unit = 2*(o.scale ?? 1)
+    // Зачерпнуть у бедра, отвести локоть и подбросить воду вверх.
+    const rest = 20 + aim*dx*.5 + 2*p.wrist - 5*charge + 3*scoop
+    x = rest*(1-swing) + (launchX/unit - 10)*swing + 4*follow
+    y = (hip - 5 + 2*p.wrist + 12*scoop - 5*charge)*(1-swing)
+      + (launchY/unit + 7)*swing - 13*follow
+    angle = -.64 + (1-swing)*(.12*p.wrist + .94*scoop - .76*charge) - .56*follow
+    tilt = -.67*swing - .29*follow + .47*scoop + .16*charge
+    water = (1-swing)*(1-follow)
   } else if (gear === 'heavy') {
-    x = 19
-    y = -26
+    // Кисть поднимается при удержании S, затем ведёт удар вниз по дуге.
+    const draw = Math.max(0, -swing)
+    const strike = Math.max(0, swing)
+    const sway = Math.sin(o.time*9)*draw
+    x = 20 + 10*strike - 3*draw + p.wrist*2 + sway
+    y = dy + 12 + 8*strike - 18*draw + p.wrist*2 + 2*sway
+    angle = o.angle + .11*sway + .12*p.wrist
+    tilt = .77*strike - .55*draw + .12*sway
+    water = 1-strike
   } else if (gear === 'empty') {
     x = dx + (seated ? 14 : 12) - p.pump
     y = hip + (seated ? 1 : 4 - Math.abs(p.pump))
@@ -141,7 +158,7 @@ function lead(o,p,c) {
     x -= p.wrist * 3
     y += p.wrist * 3 + p.breath
   }
-  if (aim < 0) x = -Math.min(25, Math.max(15, x - Math.max(0,dx)))
+  if (aim < 0) x = gear === 'broom' ? -Math.min(25, Math.max(15, x - Math.max(0,dx))) : -x
   const shoulder = dx + aim*7
   const ex = (shoulder+x)/2 + aim
   const ey = (dy+3+y)/2 + (gear === 'empty' ? 1 : 7) + p.wrist
@@ -149,11 +166,8 @@ function lead(o,p,c) {
   let tip = [x,y]
   if (gear === 'bucket') {
     if (!o.released) pail(x+10,y-2)
-  } else if (gear === 'ladle') {
-    const angle = boss ? -.8 - charge*.47 + swing*.89 : -.94 - charge*.29 + swing*.69
-    tip = ladle(x,y,aim < 0 ? Math.PI-angle : angle,boss)
-  } else if (gear === 'heavy') {
-    tip = ladle(x,y,aim < 0 ? Math.PI-o.angle : o.angle,true)
+  } else if (gear === 'ladle' || gear === 'heavy') {
+    tip = ladle(x,y,angle,boss || gear === 'heavy',aim,tilt,water)
   } else if (gear === 'broom') {
     tip = broom(x,y,aim*(.32 + swing*1.13 - charge*.67 + p.breath*.055 - p.wrist*.14))
   }
@@ -170,8 +184,8 @@ export function drawBather(ctx, x, y, options = {}) {
   const { dx, dy, hip, pump } = p
   leg(p.far,hip,c,false,boss)
   leg(p.near,hip,c,true,boss)
-  const tip = lead(o,p,c)
   ties(o,p,c)
+  const tip = lead(o,p,c)
   robe(o,p,c)
   const ex = dash ? dx - aim*14 : seated ? -10 : dx - aim*11 + pump*.88
   const ey = dy + (seated ? 9 : 11) - Math.abs(pump)*.3

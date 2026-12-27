@@ -4,9 +4,9 @@ import { createBattle, stepBattle } from './index.js';
 
 test('прямой старт каждой фазы задаёт её порог и скорость нагрева', () => {
   const starts = [
-    [1, 0, 0.14, 0.04],
-    [2, 100 / 3, 0.23, 0.07],
-    [3, 200 / 3, 0.24, 0.08],
+    [1, 0, 0.17, 0.04],
+    [2, 100 / 3, 0.27, 0.07],
+    [3, 200 / 3, 0.32, 0.08],
   ];
   for (const [phase, threshold, playerRate, bossRate] of starts) {
     const state = createBattle({ phase });
@@ -23,7 +23,7 @@ test('прямой старт каждой фазы задаёт её порог
 test('шапочка снижает только пассивный нагрев игрока', () => {
   const state = createBattle({ protection: 0.5 });
   stepBattle(state, 10, [{ target: 'player', amount: 10 }]);
-  assert.equal(state.player, 10.7);
+  assert.equal(state.player, 10.85);
   assert.equal(state.boss, 0.4);
   stepBattle(state, 0, [{ target: 'player', amount: -20 }]);
   assert.equal(state.player, 0);

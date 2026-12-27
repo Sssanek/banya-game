@@ -1,4 +1,5 @@
 import { followSteps, horizontal } from '../../../art/sprites/motion.js'
+import { shot } from './cast.js'
 import { createBoss, updateBoss } from './boss.js'
 import { drawBarrage } from './render.js'
 
@@ -10,7 +11,7 @@ const dashDuration = 0.22
 const dashLength = 168
 const radius = 13
 // При выстреле раз в 0,36 с и фоновом нагреве деда 0,07/с полка занимает около 44 с.
-const heat = { shot: 0.25, drop: 1.5, bucket: 2, steam: 1.4, rush: 2.4 }
+const heat = { shot: 0.25, drop: 2.6, bucket: 3.5, steam: 2.4, rush: 4.2 }
 
 function direction(key) {
   return {
@@ -86,9 +87,11 @@ export function createPhase({ hat } = {}) {
     stepBoss(dt, boss.dir, 1.12)
     state.shot -= dt
     if (state.shot <= 0) {
-      state.shot += 0.36
-      const x = hero.x + (hero.x > boss.x ? -1 : 1) * 38
-      state.drops.push({ hot: false, x, y: hero.y - 20 })
+      state.shot += shot.period
+      const dir = hero.x > boss.x ? -1 : 1
+      const x = hero.x + dir*shot.x, y = hero.y + shot.y
+      state.splash = { x, y, dir }
+      state.drops.push({ hot: false, x, y })
     }
     state.drops = state.drops.filter(drop => {
       if (!drop.hot) {

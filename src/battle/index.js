@@ -1,8 +1,8 @@
 // Порог жара босса и пассивный нагрев в секунду на каждой полке.
 const shelves = [
-  { threshold: 0, player: 0.14, boss: 0.04 },
-  { threshold: 100 / 3, player: 0.23, boss: 0.07 },
-  { threshold: 200 / 3, player: 0.24, boss: 0.08 },
+  { threshold: 0, player: 0.17, boss: 0.04 },
+  { threshold: 100 / 3, player: 0.27, boss: 0.07 },
+  { threshold: 200 / 3, player: 0.32, boss: 0.08 },
 ];
 
 export function createBattle({ phase = 1, protection = 0 } = {}) {

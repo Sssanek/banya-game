@@ -1,4 +1,4 @@
-import { box, color, line, stamp, ink } from './pixels.js'
+import { box, color, fill, line, stamp, ink } from './pixels.js'
 
 const wood = color(0x883b29), amber = color(0xed8a33), glint = color(0xffde74)
 const bucket = [
@@ -33,25 +33,35 @@ export function pail(x,y) {
   stamp(bucket,plank,x-12,y-10)
 }
 
-export function ladle(x, y, angle, large) {
+export function ladle(x, y, angle, large, aim, tilt, water) {
   const length = large ? 22 : 12
   const r = large ? 7 : 5
-  const tx = x + Math.round(Math.cos(angle)*length)
+  const tx = x + aim*Math.round(Math.cos(angle)*length)
   const ty = y + Math.round(Math.sin(angle)*length)
   line(ink, 4, x,y, tx,ty)
   line(wood, 3, x,y, tx,ty)
   line(amber, 2, x,y, tx,ty)
   line(glint, 1, x,y-1, tx,ty-1)
-  for (let j = -r; j <= r; j++) {
-    const half = Math.round(Math.sqrt(r*r-j*j)*1.25)
-    box(wood,tx-half-1,ty+j,half*2+3)
-    if (half) box(j < -2 ? amber : j > 1 ? wood : glint,tx-half,ty+j,half*2+1)
-    if (j < -1 && half > 1) box(plank.o,tx-half+1,ty+j,half*2-1)
+
+  // Чаша поворачивается вместе с кистью. Тёмное дно, обод и вода рисуются
+  // на той же сетке, что и рука, даже при броске через плечо.
+  const cos = Math.cos(tilt), sin = Math.sin(tilt)
+  const at = (u,v) => [tx + aim*(u*cos - v*sin), ty + u*sin + v*cos]
+  const w = r+2
+  fill(ink, ...at(-w-1,-3), ...at(w+1,-3), ...at(w,r-2), ...at(r-2,r+1),
+    ...at(2-r,r+1), ...at(-w,r-2))
+  fill(wood, ...at(-w,-2), ...at(w,-2), ...at(w-1,r-2), ...at(r-2,r),
+    ...at(2-r,r), ...at(1-w,r-2))
+  fill(amber, ...at(1-w,-1), ...at(w,-2), ...at(w-2,r-2), ...at(3-r,r-1))
+  line(glint, 2, ...at(r,-1), ...at(r-2,r-3))
+  line(ink, 5, ...at(1-w,-2), ...at(w-1,-2))
+  line(glint, 3, ...at(1-w,-2), ...at(w-1,-2))
+  line(plank.o, 2, ...at(1-r,-2), ...at(r-1,-2))
+  if (water > 0) {
+    const half = Math.max(1,Math.round((r-1)*water))
+    line(large ? glint : plank.a, 2, ...at(-half,-3), ...at(half,-3))
+    box(plank.w, ...at(0,-4), 2)
   }
-  box(amber,tx-3,ty+2,6)
-  box(glint,tx-2,ty+3,3)
-  box(large ? glint : plank.a,tx-r+2,ty-3,2*r-3,2)
-  box(plank.w,tx-1,ty-3,3)
   return [tx,ty]
 }
 

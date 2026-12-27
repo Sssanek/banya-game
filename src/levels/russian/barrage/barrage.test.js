@@ -105,7 +105,7 @@ test('ведро падает в отмеченную точку, повторн
   for (const fps of [20, 30, 60, 120]) {
     const buckets = result => result.burns.filter(h => h.t >= 3.3 && h.t < 6.8)
     const still = buckets(record(fps))
-    assert.deepEqual(still.map(h => h.amount), [2, 2])
+    assert.deepEqual(still.map(h => h.amount), [3.5, 3.5])
     assert.ok(Math.abs(still[0].t - 4.25) < 0.06)
     assert.ok(Math.abs(still[1].t - 5.85) < 0.06)
     const step = buckets(record(fps, t => t >= 3.55 && t < 4.05 ? 'KeyD' : null))
@@ -118,7 +118,7 @@ test('на поперечный налёт можно ответить шаго�
     const rush = result => result.burns.filter(h => h.t >= 8.95 && h.t < 11.6)
     const idle = rush(record(fps))
     assert.equal(idle.length, 1)
-    assert.equal(idle[0].amount, 2.4)
+    assert.equal(idle[0].amount, 4.2)
     assert.ok(idle[0].t > 10.1 && idle[0].t < 10.9)
     for (const [start, escape] of [['KeyW', 'KeyS'], ['KeyS', 'ArrowUp']]) {
       const result = record(fps, t => t < 1 ? start : t >= 9.3 && t < 9.8 ? escape : null)
@@ -131,14 +131,15 @@ test('автострельба догоняет деда с обоих краё�
   for (const key of ['KeyA', 'KeyD']) {
     const { shots, burns } = record(60, () => key)
     assert.ok(shots >= 63 && shots <= 67)
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 1.5), 'повторный веер')
-    assert.ok(burns.some(h => h.t > 12 && h.amount === 1.4), 'повторная завеса')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 2.6), 'повторный веер')
+    assert.ok(burns.some(h => h.t > 12 && h.amount === 2.4), 'повторная завеса')
   }
 })
 
 test('вторая полка без предметов длится 40–55 секунд, уклонения экономят жар', () => {
-  function run(fps, dodge) {
+  function run(fps, dodge, initial = 0) {
     const battle = createBattle({ phase: 2 })
+    battle.player = initial
     const game = createPhase()
     let i = 0
     while (battle.phase === 2 && !battle.result && i < fps * 56) {
@@ -149,12 +150,20 @@ test('вторая полка без предметов длится 40–55 с�
       stepBattle(battle, 1 / fps, hits)
       i++
     }
-    assert.equal(battle.phase, 3)
-    assert.ok(i / fps >= 40 && i / fps <= 55)
-    return battle.player
+    return { ...battle, seconds: i / fps }
   }
   for (const fps of [20, 30, 60, 120]) {
-    assert.ok(run(fps, false) - run(fps, true) >= 20, 'движение должно заметно снижать нагрев')
+    const still = run(fps, false), moving = run(fps, true)
+    for (const result of [still, moving]) {
+      assert.equal(result.phase, 3)
+      assert.ok(result.seconds >= 40 && result.seconds <= 55)
+    }
+    assert.ok(still.player - moving.player >= 20, 'движение должно заметно снижать нагрев')
+    // После дуэли с 28% жара стоять на месте уже не получится.
+    assert.equal(run(fps, false, 28).result, 'defeat')
+    const escaped = run(fps, true, 28)
+    assert.equal(escaped.phase, 3)
+    assert.ok(escaped.player < 70)
   }
 })
 
