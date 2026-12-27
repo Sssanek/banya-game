@@ -38,7 +38,7 @@ function leg([kx, ky, x, y, tip], hip, cloth, near, boss) {
 function robe(o, p, c) {
   const { dx:x, dy:y, hip:h, run, near, far } = p
   const w = o.boss ? 13 : 9
-  const lift = o.dash ? 6 : run ? 3 : 0
+  const lift = 3.5*p.wind + run*Math.sin(o.time*14)*1.5
   const hem = h + (o.seated ? 5 : 10)
   const left = -w - 2 + Math.min(0, near[0]+5) - lift
   const right = w + Math.max(0,far[0]-8) + 2
@@ -73,13 +73,16 @@ function robe(o, p, c) {
 
 function ties(o,p,c) {
   const y = p.hip - 2
-  const wind = o.dash && !p.backward ? 19 : p.run && o.forward !== -1 ? 11 : 0
-  const wave = Math.round(Math.sin(o.time*11)*2)
-  const end = -14 - wind
-  line(c.dark,4, -6,y, -13,y+1, end,y+10-wind*.76+wave)
-  line(c.edge,2, -6,y-1, -13,y, end,y+9-wind*.76+wave)
-  line(c.light,2, -7,y, -11,y+4, end+4,y+13-wind*.56-wave)
-  box(c.rim,end-1,Math.round(y+8-wind*.76+wave),2)
+  const flutter = Math.sin(o.time*13) * (1+2*p.wind)
+  const flow = o.flow ?? p.wind
+  const middle = -11 - 7*flow
+  const end = -14 - 14*flow
+  const fold = y + 4 - 4*p.wind + flutter*.5
+  const tail = y + 10 - 10*p.wind + Math.cos(o.time*13)*2
+  line(c.dark,4, -6,y, middle,fold, end,tail)
+  line(c.edge,2, -6,y-1, middle,fold-1, end,tail-1)
+  line(c.light,2, -7,y, middle+3,fold+2, end+4,tail+4-flutter)
+  box(c.rim,end-1,tail-2,2)
 }
 
 function arm(c, x,y, ex,ey, hx,hy, boss, near) {
@@ -110,7 +113,7 @@ function fist(x,y) {
 
 // Главная рука. Оружие и кисть всегда получают одну точку хвата.
 function lead(o,p,c) {
-  const { boss, swing = 0, charge = 0, gear, seated } = o
+  const { boss, swing = 0, charge = 0, gear, seated, aim = 1 } = o
   const { dx, dy, hip } = p
   let x = dx + (boss ? 22 : 18) + Math.round(3*swing - 4*charge)
   let y = dy + 8 + Math.round(5*swing - 9*charge)
@@ -133,19 +136,26 @@ function lead(o,p,c) {
     x = dx + (seated ? 14 : 12) - p.pump
     y = hip + (seated ? 1 : 4 - Math.abs(p.pump))
   }
-  const ex = Math.round((dx+7+x)/2)+1
-  const ey = Math.round((dy+3+y)/2)+(gear === 'empty' ? 1 : 7)
-  arm(c,dx+7,dy+2,ex,ey,x,y,boss,false)
+  // При отходе локоть отводится назад, а ноги и лицо продолжают движение.
+  if (gear === 'broom' || gear === 'empty') {
+    x -= p.wrist * 3
+    y += p.wrist * 3 + p.breath
+  }
+  if (aim < 0) x = -Math.min(25, Math.max(15, x - Math.max(0,dx)))
+  const shoulder = dx + aim*7
+  const ex = (shoulder+x)/2 + aim
+  const ey = (dy+3+y)/2 + (gear === 'empty' ? 1 : 7) + p.wrist
+  arm(c,shoulder,dy+2,ex,ey,x,y,boss,false)
   let tip = [x,y]
   if (gear === 'bucket') {
     if (!o.released) pail(x+10,y-2)
   } else if (gear === 'ladle') {
     const angle = boss ? -.8 - charge*.47 + swing*.89 : -.94 - charge*.29 + swing*.69
-    tip = ladle(x,y,angle,boss)
+    tip = ladle(x,y,aim < 0 ? Math.PI-angle : angle,boss)
   } else if (gear === 'heavy') {
-    tip = ladle(x,y,o.angle,true)
+    tip = ladle(x,y,aim < 0 ? Math.PI-o.angle : o.angle,true)
   } else if (gear === 'broom') {
-    tip = broom(x,y,.32 + swing*1.13 - charge*.67 + p.breath*.035)
+    tip = broom(x,y,aim*(.32 + swing*1.13 - charge*.67 + p.breath*.055 - p.wrist*.14))
   }
   fist(x,y)
   return tip
@@ -153,7 +163,7 @@ function lead(o,p,c) {
 
 // Опора — середина подошв. Возвращаем координаты края оружия для искр.
 export function drawBather(ctx, x, y, options = {}) {
-  const { boss, scale = 1, flip, seated, dash, time = 0, broom = true } = options
+  const { boss, scale = 1, flip, seated, dash, time = 0, broom = true, aim = 1 } = options
   const c = boss ? ember : jade
   const o = { gear:broom ? 'broom' : 'empty', strideFrame:time*28, ...options, time }
   const p = pose(o)
@@ -163,21 +173,21 @@ export function drawBather(ctx, x, y, options = {}) {
   const tip = lead(o,p,c)
   ties(o,p,c)
   robe(o,p,c)
-  const ex = dash ? (p.backward ? -16 : -6) : seated ? -10 : dx - 11 + pump
+  const ex = dash ? dx - aim*14 : seated ? -10 : dx - aim*11 + pump*.88
   const ey = dy + (seated ? 9 : 11) - Math.abs(pump)*.3
-  const hx = dash ? (p.backward ? -10 : -18) : seated ? -5 : ex + 4 + Math.round(pump*.56)
-  const hy = dash ? hip-6 : seated ? hip+2 : hip+3 - Math.abs(pump)*1.36 - Math.max(0,pump)*.5
-  arm(c,dx-6,dy+1,ex,ey,hx,hy,boss,true)
+  const hx = dash ? dx - aim*25 : seated ? -5 : ex + aim*4 + pump*.6 + p.breath
+  const hy = dash ? hip-6 : seated ? hip+2 : hip+3 - Math.abs(pump)*1.36 - Math.max(0,pump)*.5 + p.breath
+  arm(c,dx-aim*6,dy+1,ex,ey,hx,hy,boss,true)
   fist(hx,hy)
-  head(dx+2,dy-12,o,c)
+  head(dx+2-p.wrist,dy-12+p.nod,o,c)
   const unit = 2*scale
-  if (!options.lift && !options.ghost && options.shadow !== false) {
+  if (!options.lift && options.shadow !== false) {
     ctx.save()
     ctx.fillStyle = '#160e1da0'
     ctx.fillRect(Math.round(x-19*unit),Math.round(y-2*unit),Math.round(38*unit),Math.round(3*unit))
     ctx.fillRect(Math.round(x-13*unit),Math.round(y-3*unit),Math.round(26*unit),Math.round(5*unit))
     ctx.restore()
   }
-  paint(ctx,x,y,unit,flip)
+  paint(ctx,x,y,unit,flip,boss)
   return { x:x + (flip ? -1 : 1)*tip[0]*unit, y:y + tip[1]*unit }
 }

@@ -1,10 +1,19 @@
 // Координаты в пикселях спрайта. Начало на полу под тазом. Сначала собираем
 // все слои, затем обводим только внешний контур, включая края оружия.
-const width = 144, height = 100
-const baseX = 56, baseY = 92
+const width = 176, height = 100
+const baseX = 88, baseY = 92
 const origin = baseY * width + baseX
 const pixels = new Uint32Array(width * height)
-let canvas, context, image, out
+// WebKit может прочитать источник drawImage после отрисовки следующего бойца.
+// Для каждой роли свой холст и свой ImageData. Черновик pixels читается сразу.
+const surfaces = []
+function surface() {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const image = new ImageData(width, height)
+  return { canvas, image, context: canvas.getContext('2d'), out: new Uint32Array(image.data.buffer) }
+}
 
 // RGBA в буфере ImageData, младший байт — красный.
 export function color(rgb) {
@@ -60,15 +69,9 @@ export function stamp(rows, palette, x, y) {
   }
 }
 
-export function paint(ctx, x, y, scale, flip) {
-  if (!canvas) {
-    canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    context = canvas.getContext('2d')
-    image = new ImageData(width, height)
-    out = new Uint32Array(image.data.buffer)
-  }
+export function paint(ctx, x, y, scale, flip, boss) {
+  const id = boss ? 1 : 0
+  const { canvas, image, context, out } = surfaces[id] ??= surface()
   for (let i = 0; i < pixels.length; i++) {
     out[i] = pixels[i] || (pixels[i-1] || pixels[i+1] || pixels[i-width] || pixels[i+width] ? ink : 0)
   }

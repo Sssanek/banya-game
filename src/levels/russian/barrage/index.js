@@ -1,3 +1,4 @@
+import { followSteps, horizontal } from '../../../art/sprites/motion.js'
 import { createBoss, updateBoss } from './boss.js'
 import { drawBarrage } from './render.js'
 
@@ -52,8 +53,10 @@ function move(hero, dt, input, attack) {
 }
 
 export function createPhase({ hat } = {}) {
-  const hero = { stride: 0, x: 480, y: 380, walk: 0, hurt: 0, dash: 0, cooldown: 0, tapWindow: 0, radius, dashLength }
+  const hero = { x: 480, y: 380, hurt: 0, dash: 0, cooldown: 0, tapWindow: 0, radius, dashLength }
   const boss = createBoss()
+  const stepHero = followSteps(hero)
+  const stepBoss = followSteps(boss)
   const state = { time: 0, hero, boss, hat, drops: [], impacts: [], shot: 0 }
 
   function strike(hit, target, amount) {
@@ -76,15 +79,11 @@ export function createPhase({ hat } = {}) {
     hero.hurt = Math.max(0, hero.hurt - dt)
     for (const effect of state.impacts) effect.age += dt
     state.impacts = state.impacts.filter(effect => effect.age < 0.55)
-    const oldX = hero.x, oldY = hero.y
     const action = move(hero, dt, input, boss.attack)
-    // Дистанция для анимации ног. Зажатая у края клавиша не даёт шага.
-    const distance = Math.hypot(hero.x - oldX, hero.y - oldY)
-    hero.walk = distance > 0
-    hero.travel = Math.sign(hero.x - oldX)
-    if (!hero.dash) hero.stride += distance * (hero.travel || 1) / (7 + (hero.y - 232) / 90)
+    stepHero(dt, hero.dash ? hero.dir.x : horizontal(input), 0.625 + (hero.y - 232) / 960)
     const burn = attack => strike(hit, 'player', heat[attack])
     updateBoss(boss, dt, hero, state.drops, burn)
+    stepBoss(dt, boss.dir, 1.12)
     state.shot -= dt
     if (state.shot <= 0) {
       state.shot += 0.36

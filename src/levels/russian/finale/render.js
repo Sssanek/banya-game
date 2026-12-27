@@ -186,18 +186,21 @@ function prompt(c, { attack:a, hero, strike }) {
 function drawHero(c, state, hat) {
   const { hero, time, trail, strike } = state
   const x = Math.round(hero.x), y = Math.round(floor - hero.h)
-  const flip = x > 480
-  const dashDir = hero.dir * (flip ? -1 : 1)
+  const { facing } = hero.motion
+  const aim = (x < 480 ? 1 : -1) * facing
   const swing = strike ? Math.max(0,1-strike.age/.31) : 0
   rect(c, '#160d1ca6',x-31,407,62,9)
   for (const e of trail) {
     c.globalAlpha = .43 * (1-e.age/.17)
-    drawBather(c, e.x, floor-e.h, { hat, flip, time, scale:.79, dash:.15, ghost:true, dashDir })
+    for (let i = 0; i < 4; i++) {
+      const length = (i % 2 ? 35 : 52) * (1 - e.age/.17)
+      rect(c, i % 2 ? mint : cream, e.x - hero.dir*16, floor-e.h-12-i*14, -hero.dir*length, 3)
+    }
   }
   c.globalAlpha = 1
   drawBather(c, x, y, {
-    hat, flip, time, walk:hero.walk, scale:.79, swing, lift:hero.h, hurt:hero.hurt, shadow:false,
-    strideFrame:x * (flip ? -1 : 1) / 9, dash:hero.dash, dashDir,
+    ...hero.motion, hat, flip:facing < 0, time, scale:.79, swing, aim, lift:hero.h,
+    hurt:hero.hurt, shadow:false, dash:hero.dash,
   })
   rect(c,ink,x-29,416,58,10)
   rect(c,hero.cooldown ? '#609bb6' : mint,x-26,419,52*(1-hero.cooldown/.73),4)
@@ -266,7 +269,7 @@ export function drawFinale(c, state, hat, bossHeat, ending = 0) {
   drawDeck(c,t,rage)
   if (!ending) danger(c,state)
   if (ending) {
-    const landed = { ...hero, walk: 0, dash: 0, hurt: 0, h: Math.max(0, hero.h - 800 * ending ** 2) }
+    const landed = { ...hero, motion:{ ...hero.motion, walk:0, flow:0, turn:0, land:0 }, dash: 0, hurt: 0, h: Math.max(0, hero.h - 800 * ending ** 2) }
     drawHero(c,{ time:t, hero:landed, trail:[] },hat)
   } else drawHero(c,state,hat)
   drawEmbers(c,t,rage)

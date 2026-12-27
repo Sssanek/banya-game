@@ -169,19 +169,20 @@ function trail(c, body, kind, color) {
   c.restore()
 }
 
-function fighter(c, actor, boss, time, hat, action) {
-  const { x, h, dir, swing, hurt } = actor
+function fighter(c, actor, boss, time, hat, action, attack) {
+  const { x, h, dir, hurt, motion } = actor
+  // К моменту контакта веник уже проходит дугу, а не прыгает из замаха.
+  const remaining = boss ? attack?.until : action && !action.charging ? action.windup-action.age : 0
+  const release = remaining > 0 ? Math.max(0, 1-remaining/(boss ? .1 : .05)) : 0
+  const swing = actor.swing + (1-actor.swing)*release*release
   const heavy = action?.kind === 'heavy'
-  const walk = boss ? actor.walk : Math.min(1, Math.abs(actor.vx) / 330)
   const dash = actor.dash > 0
   const scale = boss ? 1.22 : 1.02
   const opts = {
-    boss, time, hat, walk, flip: dir < 0, scale, swing, hurt, lift:h,
+    ...motion, boss, time, hat, flip:motion.facing < 0, scale, swing, hurt, lift:h,
+    aim:dir*motion.facing, dash:actor.dash,
     gear: heavy ? 'heavy' : 'broom',
     angle: action?.charging ? -1.02 + swing*.68 : -1.18 + swing*1.25,
-    strideFrame: x * dir / (11 * scale),
-    forward: boss || actor.vx * dir >= 0 ? 1 : -1,
-    dash: dash && actor.dash, dashDir: Math.sign(actor.vx) * dir,
   }
   if (h) {
     c.fillStyle = '#231323ba'
@@ -198,11 +199,6 @@ function fighter(c, actor, boss, time, hat, action) {
       c.fillStyle = i % 2 ? '#6bf4cd82' : '#fff8cdad'
       c.fillRect(behind * (24 + 100 * t), -12 - i * 13, behind * (58 - 46 * t), i % 3 + 2)
     }
-    for (let n = 3; n > 0; n--) {
-      c.globalAlpha = .46 / n
-      drawBather(c, n * behind * 32, 0, { ...opts, ghost: true })
-    }
-    c.globalAlpha = 1
   }
   const tip = drawBather(c, 0, 0, opts)
   if (heavy && action.charging) {
@@ -240,7 +236,7 @@ export function drawDuel(ctx, f, hat) {
     }
   }
   trail(ctx, boss, 'light', '#ff8042')
-  fighter(ctx, boss, true, time)
+  fighter(ctx, boss, true, time, null, null, attack)
   trail(ctx, hero, action?.kind, mint)
   fighter(ctx, hero, false, time, hat, action)
   if (hero.cooldown > 0 && hero.dash <= 0) {

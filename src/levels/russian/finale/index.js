@@ -1,3 +1,4 @@
+import { followSteps, horizontal } from '../../../art/sprites/motion.js'
 import { createFinale } from './fight.js'
 import { drawFinale } from './render.js'
 
@@ -7,8 +8,13 @@ export const pixelSize = 1
 
 export function createPhase({ hat, random } = {}) {
   const { state, update } = createFinale(random)
+  const steps = followSteps(state.hero)
   return {
-    update,
+    update(dt, input, hit) {
+      const result = update(dt, input, hit)
+      steps(dt, state.hero.dash ? state.hero.dir : horizontal(input), .79)
+      return result
+    },
     draw: (ctx, heat) => drawFinale(ctx, state, hat, heat?.boss ?? 200/3),
     drawVictory: (ctx, progress) => drawFinale(ctx, state, hat, 100, progress),
   }

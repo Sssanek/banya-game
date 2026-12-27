@@ -71,35 +71,46 @@ export function drawPortrait(c, { boss, hat, heat, shelf, time, talking }) {
     path(ink,'M-16 -73L-12 -69L-15 -70ZM-9 -68L-6 -65L-9 -66ZM-3 -66L-1 -63L-4 -64ZM10 -64L12 -62L9 -62Z')
   }
 
-  // Узкие глазницы и тяжёлые надбровья. К перегреву веки опускаются.
-  const blink = beat % 25 === 17
-  const squint = !angry && (stage === 3 || blink)
-  path(shadow,'M-11 -82L4 -81L5 -78L-3 -77ZM16 -83L25 -84L23 -79L18 -79Z')
-  if (stage || boss) path('#734036','M-6 -78L4 -78L0 -76ZM18 -78L25 -80L23 -77ZM-11 -80L-6 -79L-12 -78Z')
-  path(ink, angry
-    ? 'M-12 -87L-4 -88L7 -83L6 -80L-4 -83ZM15 -84L25 -90L26 -86L15 -80ZM8 -88L11 -84L10 -81Z'
-    : 'M-11 -87L-5 -87L6 -85L5 -82L-7 -84ZM15 -86L26 -89L24 -86L16 -83Z')
-  if (boss) path('#dfca9f',angry
-    ? 'M-12 -88L-3 -89L6 -84L-3 -86ZM16 -85L24 -90L24 -88L17 -84Z'
-    : 'M-12 -87L-6 -89L6 -86L-5 -87ZM15 -86L24 -90L23 -88L16 -85Z')
-  path(ink, squint
-    ? 'M-6 -81L4 -81L4 -79L-4 -79ZM16 -82L24 -83L22 -80L17 -80Z'
-    : 'M-5 -83L5 -82L4 -79L-2 -79ZM16 -82L24 -85L23 -80L17 -79Z')
-  if (!squint) {
-    path(angry ? stage === 3 ? '#ffda65' : '#ffa43d' : '#ffe2b3',
-      'M-3 -82L2 -81L1 -80L-2 -80ZM17 -81L20 -82L20 -80L18 -80Z')
+  // В финале дед хмурится, в обычных репликах глаза круглые, как у спрайтов.
+  if (angry) {
+    path(shadow,'M-11 -82L4 -81L5 -78L-3 -77ZM16 -83L25 -84L23 -79L18 -79Z')
+    path('#734036','M-6 -78L4 -78L0 -76ZM18 -78L25 -80L23 -77ZM-11 -80L-6 -79L-12 -78Z')
+    path(ink,'M-12 -87L-4 -88L7 -83L6 -80L-4 -83ZM15 -84L25 -90L26 -86L15 -80ZM8 -88L11 -84L10 -81Z')
+    path('#dfca9f','M-12 -88L-3 -89L6 -84L-3 -86ZM16 -85L24 -90L24 -88L17 -84Z')
+    path(ink,'M-5 -83L5 -82L4 -79L-2 -79ZM16 -82L24 -85L23 -80L17 -79Z')
+    path(stage === 3 ? '#ffda65' : '#ffa43d','M-3 -82L2 -81L1 -80L-2 -80ZM17 -81L20 -82L20 -80L18 -80Z')
+  } else {
+    path(boss ? '#fff5d7' : '#65352e',
+      'M-10 -83Q-6 -90 4 -85Q-3 -86 -10 -81ZM15 -86Q21 -91 25 -85Q20 -87 15 -84Z')
+    path(stage > 1 ? '#bc4435' : '#fa775f',
+      'M-12 -76Q-8 -79 -3 -76Q-7 -71 -12 -76ZM19 -76Q23 -80 27 -77Q25 -73 19 -76Z')
+    if (beat % 25 === 17 || stage === 3) {
+      path(ink,'M-5 -79Q-1 -85 4 -79L4 -77Q-1 -81 -5 -77ZM16 -79Q20 -85 24 -79L24 -77Q20 -81 16 -77Z')
+    } else {
+      for (const x of [0,20]) {
+        c.fillStyle = ink
+        c.beginPath()
+        c.ellipse(x,-80,2.7,3.7,0,0,Math.PI*2)
+        c.fill()
+        c.fillStyle = '#fff8d7'
+        c.fillRect(x-1,-83,2,2)
+      }
+    }
   }
   path(shadow,'M6 -82L12 -83L18 -76L15 -73L5 -75Z')
   path(light,'M8 -81L11 -82L15 -77L8 -77Z')
   path(ink,'M5 -76L9 -75L16 -76L14 -74L7 -74Z')
   const y = boss ? -66 : -69
   c.translate(0, y)
-  path(ink, 'M-2 1L3 -1L14 -2L19 1L14 0L0 3Z')
-  if (jaw || angry) {
+  if (angry) {
+    path(ink,'M-2 1L3 -1L14 -2L19 1L14 0L0 3Z')
     c.fillStyle = ink
     c.fillRect(0, 0, 16, jaw + 2)
     c.fillStyle = '#f8ddb2'
-    c.fillRect(2, 0, 11, angry ? 2 : 1)
+    c.fillRect(2, 0, 11, 2)
+  } else {
+    path(ink, `M-2 -2Q8 2 19 -2Q9 ${6+2*jaw} -2 -2Z`)
+    if (jaw > 1) path('#ff9470', `M3 2Q8 0 14 2Q9 ${2+2*jaw} 3 2Z`)
   }
   c.translate(0, -y)
   // Мелкие блики пота у виска и на щеке вместо крупных капель.

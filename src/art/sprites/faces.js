@@ -1,68 +1,73 @@
 import { color, ink, stamp, box } from './pixels.js'
 
-// Три четверти вправо. У героя тёмный висок и щетина, у деда ломаный
-// силуэт усов и бороды. Петля и отворот на шапке повторяют цвет халата.
+// Округлые щёки, нос пуговкой и румянец видны даже на дальней полке.
+// Глаза рисуем отдельно, чтобы прищуриваться и моргать без смены головы.
 const young = [
-  '.hhhhhhhhhhhh...',
-  'hhhhhhhsrrrrrr..',
-  'hhbhhbsssooooo..',
-  'hhbhhsrrfffffl..',
-  'hhhbhh###rfl###.',
-  'hhhhhffw##lrw#..',
-  'hhrohsorrrfffo..',
-  'hslrhsfflffflfl.',
-  '.hsshsofffoossr.',
-  '.hhrsssoffflff..',
-  '..hrbsssoo###s..',
-  '..hrrbbsssoffr..',
-  '...rsorbbssssb..',
-  '....sffrbbbbb...',
+  '..hhhhhhhhhhhhhhh....',
+  '.hbhhhhhhsssssssss...',
+  '.hhbhhhssoofffffffo..',
+  '.hhbhhsofrrrffflfrr..',
+  '.hhhhhsofffffllffflf.',
+  '.hbhhhoffffflffffflf.',
+  '.hhhhsoffffffffffflf.',
+  '.hshhsofffffffoolfff.',
+  'soffhsofffffollfloff.',
+  'sffohofppppffooooopp.',
+  '.soosffpppfffoosofpf.',
+  '..hsooffffrfffffffro.',
+  '...hsooffffr#####ro..',
+  '....hssofffffppffo...',
+  '......ssooffffffo....',
+  '........ssoooooo.....',
 ]
 
 const elder = [
-  '..bbbdddddddddd....',
-  '.bddmmmmmssssooo...',
-  'bdmddmmrssofffffo..',
-  'bdmmmdrroooooofoo..',
-  'dmwdmmwwddorrlrddw.',
-  'dmwdmdrr##dfrfd##r.',
-  'mmdmdmffw#offlfl#o.',
-  'bmsodmosssfflffors.',
-  'bslrdmfffoooolllffo',
-  '.msodmdssooforrroo.',
-  '.bmdmmddwwwdssdwdd.',
-  'bmddmddwwwddddwwwwd',
-  '.bdmdwwddmrrrmmddwd',
-  '.bddwdddmdooomddmd.',
-  '..bmdmdwddwwwddmm..',
-  '..bmddmdwdwwwddmd..',
-  '...bmdmddddwdmdm...',
-  '....bmmdmddwdmd....',
-  '....bm.dmmdmdm.....',
-  '.......bm.dm.......',
-  '..........m........',
+  '...mmmmdddddddddddddd....',
+  '..mdddddmmssssssssssso...',
+  '..dwwddmsoofffffffffoo...',
+  '.mdwddmsodwwwdffflfdwwd..',
+  '.dwwddmowwwddffllffddwwd.',
+  '.dwddmsoffffffflffffflfo.',
+  '.dwdmmoofffffffffffffffo.',
+  '.mdwdmoffffffffooofffffo.',
+  'sofdmdofpppffoollfsofppr.',
+  'sffomdoopppfopflffpopppo.',
+  '.sosddmooffffspooopoffod.',
+  '..mdddmmdwwwwwsssswwwddm.',
+  '..dwwddwwwwwwwwddwwwwwwwd',
+  '..mdwwwwwwddrmmddmmrddwwd',
+  '..mdwdddddmmmr####rmdmdd.',
+  '...mdwwdddwwwdpppdwwddw..',
+  '...mddwwwwwwwwddwwwwdwd..',
+  '....mddwwwwwwwwwwwwdwd...',
+  '.....mddwdwwwwwwwddwd....',
+  '......mdmdddwwwwddmd.....',
+  '.........mddddddm........',
+  '...........mddm..........',
 ]
 
 const cap = [
-  '........tt.........',
-  '.......tTt.........',
-  '....mmddwwwdd......',
-  '...mmdddwwwwww.....',
-  '...mdddwwwwwtw.....',
-  '..mmdddwwwttttt....',
-  '..mmddwwdwwtwtww...',
-  '..mmdddttttttttt...',
-  '.mmttttdwwwwwwwdd..',
-  'mttddwwwwddddddddm.',
-  'mddddmmmmmmmmmmmmm.',
+  '.........ttt.............',
+  '........tT.t.............',
+  '........tTtt.............',
+  '......mmddddwwwww........',
+  '.....mdddddwwwwwww.......',
+  '....mddddwwdwwwwtww......',
+  '...mmdddwwwdwwwwtwww.....',
+  '...mddddwwwdwwtttttww....',
+  '..mmdddwwwdwwwwtttwww....',
+  '..mddddwwwdwwwwtwtwwww...',
+  '.mmddddddtttttttttttttt..',
+  'mmdttttttwwwwwwwwwwwwwdd.',
+  'mttddwwwwwwddddddddddmmm.',
+  'mddddmmmmmm..............',
 ]
 
 const face = {
-  '#': ink, h: color(0x292032), b: color(0x513143), r: color(0x863c39),
-  s: color(0xbd5540), o: color(0xe68254), f: color(0xffaf70), l: color(0xffdd94),
-  m: color(0x99828a), d: color(0xe4c3a0), w: color(0xfff2c8),
+  '#': ink, h: color(0x422535), b: color(0x753839), r: color(0x662839),
+  s: color(0xc15a42), o: color(0xf9985f), f: color(0xffc48a), l: color(0xffe6ae),
+  p: color(0xff7763), m: color(0xb28972), d: color(0xefd1a1), w: color(0xfff8d7),
 }
-
 const felt = {
   linen: [0xa57462, 0xe9b77d, 0xffe6ac],
   felt: [0x447880, 0x7dc7b8, 0xcfefca],
@@ -70,21 +75,23 @@ const felt = {
 }
 
 export function head(x, y, { boss, hat, time, hurt, seated }, cloth) {
-  const skin = boss ? elder : young
-  const dx = x - (boss ? 8 : 6)
-  stamp(skin, face, dx, y)
-  if ((time + (boss ? .73 : 0)) % 3.9 > 3.78 || hurt > .2 || (boss && seated)) {
-    box(face.s, dx + 8, y + 6, 3)
-    box(ink, dx + 7, y + 5, 4)
-    box(ink, dx + (boss ? 15 : 12), y + 5, 3)
-    box(face.s, dx + (boss ? 15 : 12), y + 6, 3)
+  const dx = Math.round(x) - (boss ? 10 : 9)
+  const dy = Math.round(y)-2
+  stamp(boss ? elder : young, face, dx, dy)
+  const blink = (time + (boss ? .73 : 0)) % 3.9 > 3.76
+  const grin = seated && Math.sin(time*3 + (boss ? 2 : 0)) > .45
+  for (const pos of boss ? [10,20] : [9,17]) {
+    const eye = dx+pos
+    if (blink || hurt > .1 || grin) {
+      box(ink, eye-1,dy+6,3)
+      if (grin) box(ink,eye,dy+5,2)
+    } else {
+      box(ink,eye,dy+5,2,3)
+      box(face.w,eye,dy+5)
+    }
   }
   const shades = !boss && felt[hat]
   const palette = { ...face, t: cloth.base, T: cloth.rim }
   if (shades) [palette.m, palette.d, palette.w] = shades.map(color)
-  stamp(cap, palette, x - 9, y - 9)
-  if (boss) {
-    box(face.d, x - 9, y, 2, 2)
-    box(face.m, x + 8, y, 3)
-  }
+  stamp(cap, palette, Math.round(x)-12, dy-11)
 }

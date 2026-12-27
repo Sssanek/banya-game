@@ -306,7 +306,7 @@ function rushLane(c, arena, boss, hero) {
 }
 
 function drawBoss(c, { boss, time, impacts }) {
-  const { dir, charge, swing, walk, attack, x, y, lift } = boss
+  const { dir, charge, swing, attack, x, y, lift } = boss
   const broom = attack?.kind === 'rush'
   const bucket = attack?.kind === 'bucket'
   const pulse = impacts.some(e => e.kind === 'light' && e.age < 0.09)
@@ -322,9 +322,9 @@ function drawBoss(c, { boss, time, impacts }) {
   const wind = attack && !bucket && !attack.released
     ? Math.max(0, 1 - (attack.warning - attack.age) / .12) : 0
   const tip = drawBather(c, snap(x), snap(y-lift), {
-    time, boss:true, gear, flip:dir < 0, scale:1.12, walk, lift,
+    ...boss.motion, time, boss:true, gear, flip:dir < 0, scale:1.12, lift,
     charge:charge*(1-wind), swing:Math.max(swing, wind),
-    strideFrame:x * dir / 13, released:attack?.released, rush:broom, hurt:pulse ? .13 : 0,
+    released:attack?.released, rush:broom, hurt:pulse ? .13 : 0,
   })
   c.translate(tip.x, tip.y)
   if (charge) {
@@ -340,26 +340,18 @@ function drawBoss(c, { boss, time, impacts }) {
 }
 
 function drawHero(c, { hero, boss, time, hat, shot }) {
-  const { x, y, walk, hurt, dash, dir, cooldown, radius } = hero
+  const { x, y, motion, hurt, dash, dir, cooldown, radius } = hero
   const scale = 0.625 + (y - 232) / 960
-  const flip = x > boss.x
-  const facing = flip ? -1 : 1
+  const aim = (x > boss.x ? -1 : 1) * motion.facing
   const wind = Math.max(0, 1 - shot/.075)
   const options = {
-    time, hat, walk, scale, flip, gear:'ladle', hurt, dash,
-    strideFrame:hero.stride * facing, forward:(hero.travel || facing) * facing,
-    dashDir:(dir?.x || facing) * facing, swing:Math.max(wind, (shot-.22)/.14),
+    ...motion, time, hat, scale, flip:motion.facing < 0, aim, gear:'ladle', hurt, dash,
+    swing:Math.max(wind, (shot-.22)/.14),
     charge:Math.max(0, 1-Math.abs(shot-.075)/.105),
   }
   c.save()
   c.translate(snap(x), snap(y))
   if (dash) {
-    const ghost = { ...options, ghost:true }
-    for (let i = 3; i > 0; i--) {
-      c.globalAlpha = 0.42 / i
-      drawBather(c, -dir.x * 23 * i, 26 - dir.y * 23 * i, ghost)
-    }
-    c.globalAlpha = 1
     c.save()
     c.rotate(Math.atan2(dir.y, dir.x))
     for (let i = 0; i < 7; i++) {
